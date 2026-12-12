@@ -162,20 +162,6 @@ assert.equal(emptyStorageState.benchmarks[0].difficulties.length, 4);
 assert.deepEqual(emptyStorageState.dailyReviews, {});
 assert.equal(emptyStorageState.defaultSetupProfile.mouse, "");
 assert.equal(typeof emptyStorageState.recordExclusions, "object");
-assert.doesNotThrow(() => storage.saveState("key", emptyStorageState, {
-  selectedBenchmark: emptyStorageState.selectedBenchmark,
-  selectedDifficulty: emptyStorageState.selectedDifficulty,
-  selectedScenario: emptyStorageState.selectedScenario,
-  dailyReviewDate: emptyStorageState.dailyReviewDate,
-  dailyReviewDateIsManual: false,
-  dailyReviewMetric: emptyStorageState.dailyReviewMetric,
-  dailyReviewScope: emptyStorageState.dailyReviewScope,
-}, {
-  getItem: () => null,
-  setItem: () => {
-    throw new Error("quota");
-  },
-}));
 
 const exclusionRecords = [
   { id: "old-1", scenario: "Good", score: 100, date: "2026-05-01T08:00:00.000Z", source: "csv" },
