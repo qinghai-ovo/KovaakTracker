@@ -6,6 +6,13 @@ export const DEFAULT_DAY_START_HOUR = 4;
 
 const HOUR_MS = 60 * 60 * 1000;
 
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** 2026-11-03T19:31:02 in local time. */
+export function localIso(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }

@@ -1,5 +1,6 @@
 // The desktop database's rows (src-tauri/src/db/app_data.rs) and how they map to the shapes the
 // rules and screens already use (the classic app's AppState plus the new UI's AppStore).
+import { localIso } from "../domain/day.ts";
 import { recordKey } from "../domain/exclusions.ts";
 import { emptySetupProfile } from "../domain/reviewInputs.ts";
 import type { AppState, Benchmark, RecordExclusion, ScoreRecord, SetupProfile } from "../domain/types.ts";
@@ -111,13 +112,6 @@ export const SETTING = {
   theme: "appearance.theme",
   rankSheet: "appearance.rankSheet",
 } as const;
-
-const pad = (value: number) => String(value).padStart(2, "0");
-
-/** 2026-11-03T19:31:02 in local time. */
-export function localIso(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
 
 const isoOrEmpty = (ms: number | null | undefined) => (typeof ms === "number" && Number.isFinite(ms) ? new Date(ms).toISOString() : "");
 
