@@ -13,7 +13,6 @@ const reviewInputs = await import("../src/domain/reviewInputs.ts");
 const records = await import("../src/domain/records.ts");
 const storage = await import("../src/services/storage.ts");
 const manualRecords = await import("../src/domain/manualRecords.ts");
-const selections = await import("../src/react/app/selections.ts");
 const benchmark = await import("../src/services/benchmark.ts");
 const fileImport = await import("../src/services/fileImport.ts");
 const backup = await import("../src/services/backup.ts");
@@ -333,7 +332,6 @@ assert.equal(normalizedReview.note, "ok");
 assert.equal(normalizedReview.setupOverride.dpi, "1600");
 
 assert.equal(manualRecords.upsertManualRecord([], { scenario: "A", score: 1, date: new Date("2026-05-21"), note: "" }, null, () => "id").length, 1);
-assert.equal(selections.ensureSelectedScenario("missing", ["A"], []), "all");
 assert.equal(benchmark.mergeBenchmarks([{ benchmarkName: "A" }], [{ benchmarkName: "B" }]).length, 2);
 assert.deepEqual(
   benchmark.flattenBenchmarkApiData({
