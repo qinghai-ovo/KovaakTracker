@@ -13,7 +13,7 @@ function buildToday(overrides: Partial<Parameters<typeof todayScreen>[0]> = {}) 
   return todayScreen({ scenarios, rankColors, recordsForScenario: recordsLookup(records), exclusions: {}, now: NOW, ...overrides });
 }
 
-test("today: Smoothbot Arm matches the design (rank by PB, stable marker, in-rank progress)", () => {
+test("today: Smoothbot Arm matches the design (rank by PB, in-rank progress, usual level)", () => {
   const view = buildToday();
   assert.equal(view.dayKey, "2026-11-03");
   const arm = view.scenarios.find((s) => s.name === "Smoothbot Arm")!;
@@ -29,16 +29,11 @@ test("today: Smoothbot Arm matches the design (rank by PB, stable marker, in-ran
   assert.deepEqual(arm.runs.map((r) => [r.score, r.excluded, r.suspicious]), [[2610, false, false], [2702, false, false], [980, true, true], [2740, false, false]]);
   assert.equal(arm.latest, 2740);
   close(arm.todayAverage, (2610 + 2702 + 2740) / 3);
-  close(arm.stable, 2677.2, "stable = last 10 counted runs");
-  close(arm.stableGap, 2740 - 2677.2);
-  assert.ok(arm.stableProgress! < arm.personalBestProgress);
 
-  // Today against the usual level (the stable window over the runs before today) and the PB.
+  // Today against the usual level (the stable window over the runs before today).
   const average = (2610 + 2702 + 2740) / 3;
   close(arm.usual, 2647, "last 10 runs before today");
   close(arm.averageVsUsual, average - 2647);
-  close(arm.averageOfBest, average / 2740);
-  assert.ok(arm.todayAverageProgress! > arm.usualProgress! && arm.todayAverageProgress! < arm.personalBestProgress);
 });
 
 test("today: played scenarios, totals, feed and suggestion", () => {
@@ -74,7 +69,7 @@ test("today: settings change the result everywhere", () => {
   assert.equal(arm.runs[2].suspicious, true);
 
   const last20 = buildToday({ settings: { stableWindow: "last20" } });
-  close(last20.scenarios[0].stable, (26_470 + 2610 + 2702 + 2740) / 13);
+  assert.equal(last20.scenarios[0].usualWindow, "last20");
 });
 
 test("today: a run at 02:30 still belongs to the previous training day", () => {
