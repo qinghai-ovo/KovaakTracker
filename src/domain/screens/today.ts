@@ -2,7 +2,7 @@ import { trainingDayKey } from "../day.ts";
 import { recordKey } from "../exclusions.ts";
 import { normalBand, stableLevel, weeklyBests, weeklyStableLevels, type StableWindow } from "../metrics.ts";
 import { average } from "../stats.ts";
-import { progressPercentForScore, rankIndexForScore } from "../rank.ts";
+import { rankIndexForScore } from "../rank.ts";
 import { sameScenario } from "../scenario.ts";
 import { rankNames, resolveSettings, scenarioSnapshot, type RankView, type ScreenInput } from "./shared.ts";
 
@@ -47,20 +47,10 @@ export interface TodayScenarioView {
   rank: RankView;
   /** Ladder position (0..100) of the personal best. */
   personalBestProgress: number;
-  /** Ladder position (0..100) of today's average, null when nothing counted today. */
-  todayAverageProgress: number | null;
-  stable: number | null;
-  stableProgress: number | null;
-  /** Personal best minus stable level: "occasionally hits" vs "reliably hits". */
-  stableGap: number | null;
   /** Stable level from the runs before today: what a normal day looks like. */
   usual: number | null;
   /** Window the usual level was measured over: the stable window, or the last 10 runs when that window is empty. */
   usualWindow: StableWindow;
-  /** Ladder position (0..100) of the usual level, for the hollow marker. */
-  usualProgress: number | null;
-  /** Today's average as a fraction of the personal best. */
-  averageOfBest: number | null;
   /** Today's average minus the usual level. */
   averageVsUsual: number | null;
 
@@ -229,14 +219,8 @@ export function todayScreen(input: ScreenInput): TodayView {
       personalBestGain: newPersonalBest && previousBest !== null && todayBest !== null ? todayBest - previousBest : null,
       rank: snapshot.rank,
       personalBestProgress: snapshot.rank.progress,
-      todayAverageProgress: todayAverage === null || !thresholds.length ? null : progressPercentForScore(todayAverage, thresholds),
-      stable: snapshot.stable,
-      stableProgress: snapshot.stableProgress,
-      stableGap: personalBest !== null && snapshot.stable !== null ? personalBest - snapshot.stable : null,
       usual,
       usualWindow,
-      usualProgress: usual === null || !thresholds.length ? null : progressPercentForScore(usual, thresholds),
-      averageOfBest: todayAverage !== null && personalBest ? todayAverage / personalBest : null,
       averageVsUsual: todayAverage !== null && usual !== null ? todayAverage - usual : null,
       usualBand,
       latestSide: bandSide(latest, usualBand, usual),
