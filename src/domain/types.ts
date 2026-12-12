@@ -128,21 +128,6 @@ export interface CsvParseResult {
   status: CsvImportStatus;
 }
 
-export interface RecordIndex {
-  all: ScoreRecord[];
-  matched: ScoreRecord[];
-  byScenario: Map<string, ScoreRecord[]>;
-}
-
-export interface DailySession {
-  dateKey: string;
-  count: number;
-  avg: number | null;
-  best: number | null;
-  worst: number | null;
-  median: number | null;
-}
-
 export interface RankResult {
   name: string;
   next: { name: string; need: number } | null;
