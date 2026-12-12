@@ -12,12 +12,13 @@ export async function exportElementAsPng(element: HTMLElement, fileName: string)
   clone.style.transform = "none";
 
   const css = collectDocumentStyles();
+  const fonts = await embeddedFonts(element, clone.textContent ?? "");
   const background = getComputedStyle(element).backgroundColor || "#ffffff";
   // foreignObject content must be well-formed XML: no doctype, void elements closed, the stylesheet in CDATA.
   const body = new XMLSerializer().serializeToString(clone);
   const computed = getComputedStyle(element);
   const bodyTypography = `.export-root{font-family:${computed.fontFamily};color:${computed.color};-webkit-font-smoothing:antialiased;}`;
-  const styles = `${css}\n*{box-sizing:border-box;}\n${bodyTypography}`.replace(/]]>/g, "]]]]><![CDATA[>");
+  const styles = `${fonts}\n${css}\n*{box-sizing:border-box;}\n${bodyTypography}`.replace(/]]>/g, "]]]]><![CDATA[>");
   const xhtml = `<div xmlns="http://www.w3.org/1999/xhtml" class="export-root" style="width:${width}px;min-height:${height}px;background:${background};"><style><![CDATA[${styles}]]></style>${body}</div>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%">${xhtml}</foreignObject></svg>`;
   // A data: URL, not a blob: URL: Chromium taints the canvas for a foreignObject SVG loaded from a blob, and toDataURL throws.
@@ -38,17 +39,64 @@ export async function exportElementAsPng(element: HTMLElement, fileName: string)
   link.remove();
 }
 
+function documentRules(): CSSRule[] {
+  return Array.from(document.styleSheets).flatMap((sheet) => {
+    try {
+      return Array.from(sheet.cssRules);
+    } catch {
+      return [];
+    }
+  });
+}
+
 function collectDocumentStyles(): string {
-  return Array.from(document.styleSheets)
-    .map((sheet) => {
-      try {
-        return Array.from(sheet.cssRules).map((rule) => rule.cssText).join("\n");
-      } catch {
-        return "";
-      }
-    })
-    .filter(Boolean)
+  return documentRules()
+    .filter((rule) => !(rule instanceof CSSFontFaceRule))
+    .map((rule) => rule.cssText)
     .join("\n");
+}
+
+/** The image cannot fetch anything, so each @font-face the element's families and text need is inlined as data: URLs. */
+async function embeddedFonts(element: HTMLElement, text: string): Promise<string> {
+  const families = new Set([element, ...element.querySelectorAll("*")].flatMap((node) => getComputedStyle(node).fontFamily.split(",").map(unquote)));
+  const codePoints = [...new Set(Array.from(text, (char) => char.codePointAt(0) ?? 0))];
+  const faces = documentRules().filter(
+    (rule): rule is CSSFontFaceRule =>
+      rule instanceof CSSFontFaceRule && families.has(unquote(rule.style.getPropertyValue("font-family"))) && coversAny(rule.style.getPropertyValue("unicode-range"), codePoints),
+  );
+  const inlined = await Promise.all(faces.map((face) => inlineUrls(face.cssText, face.parentStyleSheet?.href ?? document.baseURI).catch(() => "")));
+  return inlined.join("\n");
+}
+
+function unquote(family: string): string {
+  return family.trim().replace(/^["']|["']$/g, "");
+}
+
+function coversAny(unicodeRange: string, codePoints: number[]): boolean {
+  if (!unicodeRange.trim()) return true;
+  const ranges = unicodeRange.split(",").map((token) => {
+    const [start, end = start] = token.trim().replace(/^u\+/i, "").split("-");
+    return [parseInt(start.replace(/\?/g, "0"), 16), parseInt(end.replace(/\?/g, "f"), 16)] as const;
+  });
+  return codePoints.some((point) => ranges.some(([low, high]) => point >= low && point <= high));
+}
+
+async function inlineUrls(cssText: string, base: string): Promise<string> {
+  const urls = [...cssText.matchAll(/url\((["']?)(?!data:)([^"')]+)\1\)/g)];
+  const dataUrls = await Promise.all(urls.map(([, , url]) => fetchAsDataUrl(new URL(url, base).href)));
+  return urls.reduce((css, [match], index) => css.replace(match, `url("${dataUrls[index]}")`), cssText);
+}
+
+async function fetchAsDataUrl(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}`);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
