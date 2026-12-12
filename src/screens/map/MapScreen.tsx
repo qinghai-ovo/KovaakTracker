@@ -5,6 +5,7 @@ import { sameScenario } from "../../domain/scenario.ts";
 import type { MapCategoryView, MapScenarioView } from "../../domain/screens/map.ts";
 import { useMapView, useRankStyles, useScreenInput, useSnapshot } from "../../app/data.tsx";
 import { navigate, routeHref } from "../../app/router.ts";
+import { TrackedBenchmarks } from "../../app/TrackedBenchmarks.tsx";
 import { LegendDot, RankLadder, RankPalette } from "../../ui/RankBars.tsx";
 import { deltaColor, fmtPercent, fmtScore, fmtShortDay, fmtSignedPercent } from "../../ui/format.ts";
 import { rankStyleAt, type RankStyle } from "../../ui/rankStyle.ts";
@@ -29,7 +30,7 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
           <span className="page-header__date">
             本周 · {fmtShortDay(week.start)} – {fmtShortDay(week.end)}
           </span>
-          <h1 className="page-title page-title--cjk">能力地图</h1>
+          <h1 className="page-title page-title--cjk">总览</h1>
         </div>
         <div className="legend">
           <span className="legend__item">
@@ -45,6 +46,8 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
           </span>
         </div>
       </header>
+
+      <TrackedBenchmarks snapshot={snapshot} activeOverall={view.overall} />
 
       <Insights view={view} styles={styles} />
 

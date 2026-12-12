@@ -1,9 +1,6 @@
 import { sourceLabel } from "../ui/format.ts";
 import type { ReactNode } from "react";
 import type { TrackerSnapshot } from "../data/trackerData.ts";
-import type { RankView } from "../domain/screens/shared.ts";
-import type { RankStyle } from "../ui/rankStyle.ts";
-import { TrackedBenchmarks } from "./TrackedBenchmarks.tsx";
 import { routeHref, type RouteName } from "./router.ts";
 
 const ICONS: Record<RouteName, ReactNode> = {
@@ -44,7 +41,7 @@ const ICONS: Record<RouteName, ReactNode> = {
 
 const PRIMARY: Array<[RouteName, string]> = [
   ["today", "今天"],
-  ["map", "能力地图"],
+  ["map", "总览"],
   ["journal", "训练日志"],
 ];
 const SECONDARY: Array<[RouteName, string]> = [
@@ -55,8 +52,6 @@ const SECONDARY: Array<[RouteName, string]> = [
 interface AppNavProps {
   active: RouteName;
   snapshot: TrackerSnapshot;
-  overall: RankView;
-  styles: RankStyle[];
 }
 
 function watchLabel(snapshot: TrackerSnapshot): string {
@@ -67,7 +62,7 @@ function watchLabel(snapshot: TrackerSnapshot): string {
   return "未在监听";
 }
 
-export function AppNav({ active, snapshot, overall, styles }: AppNavProps) {
+export function AppNav({ active, snapshot }: AppNavProps) {
   const link = ([name, label]: [RouteName, string]) => (
     <a key={name} className="nav__link" href={routeHref(name)} aria-current={name === active ? "page" : undefined}>
       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -96,8 +91,6 @@ export function AppNav({ active, snapshot, overall, styles }: AppNavProps) {
         <span className="nav__divider" aria-hidden="true" />
         {SECONDARY.map(link)}
       </div>
-
-      <TrackedBenchmarks snapshot={snapshot} activeOverall={overall} />
 
       <div className="nav__live">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

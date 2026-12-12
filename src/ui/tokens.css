@@ -16,6 +16,23 @@
   --positive: #2563eb;
   --negative: #c2570c;
   --track-empty: #e3e8f0;
+  --on-accent: #ffffff;
+
+  /* Score roles (design system "KovaakTracker 设计系统"): only 平时 ○, 今日最佳 ● and PB ★ get a mark. */
+  --role-latest: var(--text);
+  --role-today-best: var(--accent);
+  --role-pb: #8a5a00;
+  --role-pb-mark: #b7860b;
+  --role-pb-tint: #fbf6e9;
+  --role-usual: var(--muted);
+  --role-avg: var(--text-2);
+  /* The normal range (25th–75th percentile of the usual window). */
+  --level-band: rgba(91, 101, 119, 0.16);
+  /* Role colours on the dark toast. */
+  --on-ink-pb: #f3c64e;
+  --on-ink-best: #67d4ea;
+  --on-ink-up: #9cbcff;
+  --on-ink-down: #ffb37a;
 
   /* Fonts ship with the app (src/ui/fonts.ts); the families are variable fonts from @fontsource-variable. */
   --font-display: "Unbounded Variable", "Geist Variable", "Noto Sans SC Variable", sans-serif;
@@ -25,6 +42,7 @@
 
   --radius-card: 22px;
   --radius-control: 12px;
+  --radius-panel: 14px;
 }
 
 * { box-sizing: border-box; }

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { trainingDayKey } from "../../domain/day.ts";
 import { journalScreen, type HeatCell, type JournalBlock } from "../../domain/screens/journal.ts";
 import type { MoodKey, TrackerSnapshot } from "../../data/trackerData.ts";
-import { useRankStyles, useScreenInput, useSnapshot, useTrackerData } from "../../app/data.tsx";
+import { BenchmarkFilter } from "../../app/BenchmarkFilter.tsx";
+import { combinedInput, filterSources, stylesByScenario, useBenchmarkSources, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { navigate } from "../../app/router.ts";
 import { fmtClock, fmtDayHeader, fmtScore } from "../../ui/format.ts";
 import { rankStyleAt, type RankStyle } from "../../ui/rankStyle.ts";
@@ -27,8 +28,11 @@ function heatColor(minutes: number): string {
 export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   const data = useTrackerData();
   const snapshot = useSnapshot();
-  const input = useScreenInput(snapshot);
-  const styles = useRankStyles(snapshot);
+  const sources = useBenchmarkSources(snapshot);
+  // Every followed benchmark by default; the buttons narrow the calendar, timeline and totals to one.
+  const [filter, setFilter] = useState("all");
+  const input = useMemo(() => combinedInput(snapshot, filterSources(sources, filter)), [snapshot, sources, filter]);
+  const stylesByName = useMemo(() => stylesByScenario(filterSources(sources, filter)), [sources, filter]);
   const view = useMemo(() => journalScreen({ ...input, dayKey: dayParam }), [input, dayParam]);
   const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "" };
   const previousDay = [...view.trainingDays].reverse().find((day) => day < view.selectedDay) ?? null;
@@ -58,6 +62,8 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
         </div>
       </header>
 
+      <BenchmarkFilter sources={sources} value={filter} onChange={setFilter} />
+
       <Heatmap weeks={view.weeks} selected={view.selectedDay} />
 
       <div className="journal-layout">
@@ -67,7 +73,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
             <ol className="timeline">
               <TimelineMarker time={view.firstRunAt} title="开始训练" meta="检测到第一个成绩文件" />
               {view.blocks.map((block, index) => (
-                <TimelineBlock key={`${index}-${block.scenarioName}-${block.start}`} block={block} styles={styles} />
+                <TimelineBlock key={`${index}-${block.scenarioName}-${block.start}`} block={block} styles={stylesByName.get(block.scenarioName) ?? sources[0].styles} />
               ))}
               <TimelineMarker time={view.lastRunAt} title="结束" meta={`共 ${view.totals.minutes} 分钟`} />
             </ol>

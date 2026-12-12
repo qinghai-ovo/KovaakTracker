@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { personalBest, stableLevel, weekComparison, weeklyAverages } from "../../src/domain/metrics.ts";
+import { normalBand, personalBest, stableLevel, stableWindowRuns, weekComparison, weeklyAverages, weeklyBests, weeklyStableLevels } from "../../src/domain/metrics.ts";
+import { quantile } from "../../src/domain/stats.ts";
 import { categoryRankPosition, overallRankPosition } from "../../src/domain/category.ts";
 
 const now = new Date(2026, 10, 3, 21); // Tuesday
@@ -57,4 +58,26 @@ test("weekly averages for the sparkline, oldest first", () => {
   assert.equal(values[0], null, "two weeks ago had no runs");
   assert.equal(values[1], 340 / 3);
   assert.equal(values[2], 130);
+});
+
+test("quantile interpolates between neighbours", () => {
+  assert.equal(quantile([1, 2, 3, 4], 0.25), 1.75);
+  assert.equal(quantile([4, 1, 3, 2], 0.75), 3.25, "unsorted input");
+  assert.equal(quantile([7], 0.5), 7);
+  assert.equal(quantile([], 0.5), null);
+});
+
+test("normal band: quartiles of the stable window, none with fewer than 5 runs", () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({ score: i + 1, date: new Date(2026, 9, 1, 12, i).toISOString() }));
+  assert.deepEqual(stableWindowRuns(many, "last10", { now }).map((run) => run.score), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
+  assert.deepEqual(normalBand(many, "last10", { now }), [18.25, 22.75]);
+  assert.equal(normalBand(many.slice(0, 4), "last10", { now }), null);
+  assert.equal(normalBand(runs, "week", { now }), null, "this week has only 2 runs");
+});
+
+test("weekly stable levels and bests as they stood at the end of each week", () => {
+  // Weeks (oldest first): Oct 19-25, Oct 26-Nov 1, Nov 2-8 (current, capped at now).
+  assert.deepEqual(weeklyStableLevels(runs, 3, "last10", { now }), [null, 340 / 3, (100 + 110 + 130 + 120 + 140) / 5]);
+  assert.deepEqual(weeklyStableLevels(runs, 3, "week", { now }), [null, 340 / 3, 130]);
+  assert.deepEqual(weeklyBests(runs, 3, { now }), [null, 130, 140], "the future 999 is ignored");
 });

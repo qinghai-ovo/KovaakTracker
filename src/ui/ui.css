@@ -12,27 +12,6 @@
 .nav__link[aria-current="page"] { color: var(--text); background: var(--accent-soft); }
 .nav__link[aria-current="page"] svg { stroke: var(--accent); }
 .nav__divider { height: 1px; margin: 8px 12px; background: var(--line); }
-.nav__bench { display: flex; flex-direction: column; gap: 10px; padding: 0 12px; }
-
-/* The list scrolls on its own when many benchmarks are followed; dragging near its edges scrolls it. */
-.tracked { list-style: none; margin: 0 -8px; padding: 4px 0; display: flex; flex-direction: column; gap: 4px; max-height: max(96px, calc(100vh - 510px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.tracked__item { position: relative; display: flex; align-items: stretch; border-radius: 10px; }
-.tracked__item:hover { background: var(--surface-muted); }
-.tracked__item.is-active { background: #eef5f7; box-shadow: inset 0 0 0 1px rgba(14, 116, 144, 0.22); }
-.tracked__item.drop-before::before, .tracked__item.drop-after::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--accent); }
-.tracked__item.drop-before::before { top: -3px; }
-.tracked__item.drop-after::after { bottom: -3px; }
-.tracked__grip { cursor: grab; touch-action: none; }
-.tracked.is-sorting, .tracked.is-sorting * { cursor: grabbing !important; user-select: none; }
-.tracked__item.is-dragging { z-index: 1; background: var(--surface); box-shadow: 0 6px 18px rgba(15, 22, 38, 0.14); opacity: 1; }
-.tracked__grip { display: grid; place-items: center; width: 16px; margin-left: 2px; color: var(--faint); opacity: 0; transition: opacity 0.12s; }
-.tracked__item:hover .tracked__grip, .tracked__item:focus-within .tracked__grip, .tracked__item.is-dragging .tracked__grip { opacity: 1; }
-.tracked__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px 10px 6px; border-radius: 10px; }
-.tracked__item:not(:has(.tracked__grip)) .tracked__body { padding-left: 8px; }
-.tracked__name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tracked .nav__row > * { white-space: nowrap; }
-.tracked .nav__row > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (hover: none) { .tracked__grip { opacity: 1; } }
 .nav__row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .nav__live { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; border-radius: 12px; background: var(--surface-muted); }
 
@@ -41,7 +20,6 @@
   .nav__links { flex-direction: row; flex-wrap: wrap; }
   .nav__divider { display: none; }
   .nav__live { margin-top: 0; }
-  .tracked { overflow-y: visible; }
   .app__main { padding: 22px 16px 32px; }
 }
 
@@ -122,6 +100,12 @@ a.btn-primary:hover { color: #fff; }
 .chip { min-height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid rgba(15, 22, 38, 0.16); font-size: 13px; color: var(--text-2); }
 .chip:hover { border-color: var(--text-2); }
 .chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+/* Benchmark filter on Today and Journal: 全部 + one chip per followed benchmark. */
+.bench-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.bench-filter .chip { display: inline-flex; align-items: center; gap: 8px; }
+.bench-filter__count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.chip[aria-pressed="true"] .bench-filter__count { color: var(--bg); opacity: 0.75; }
 
 /* ---- Rank bars --------------------------------------------------------- */
 .rank-ladder { position: relative; display: flex; width: 100%; }

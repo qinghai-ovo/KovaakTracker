@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggestNextScenario, todayScreen } from "../../src/domain/screens/today.ts";
+import { bandSide, scenarioKey, subGoalFor, suggestNextScenario, todayAcross, todayScreen } from "../../src/domain/screens/today.ts";
 import { mapScreen } from "../../src/domain/screens/map.ts";
 import { NOW, mapFixture, rankColors, recordsLookup, todayFixture } from "../../src/data/fixtures/designSample.ts";
 
@@ -82,6 +82,95 @@ test("today: a run at 02:30 still belongs to the previous training day", () => {
   const view = todayScreen({ scenarios, rankColors, recordsForScenario: recordsLookup(records), exclusions: {}, now: new Date(2026, 10, 4, 3, 0) });
   assert.equal(view.dayKey, "2026-11-03");
   assert.equal(view.scenarios.find((s) => s.name === "Pasu Reading")!.countedRuns, 2);
+});
+
+test("today: level, normal range, rank status and the gap to the next rank", () => {
+  const view = buildToday();
+  const pasu = view.scenarios.find((s) => s.name === "Pasu Reading")!;
+  // History 840 860 850 870 855 865 880 845 862 858: usual 858.5, quartiles 851.25 and 864.25.
+  close(pasu.usual, 858.5);
+  assert.deepEqual(pasu.usualBand, [851.25, 864.25]);
+  assert.equal(pasu.latest, 870);
+  assert.equal(pasu.latestSide, "above");
+  close(pasu.latestVsUsual, 11.5);
+  assert.equal(pasu.bestSide, "above");
+  assert.equal(pasu.personalBestDate, "2026-10-30T20:00:00");
+  assert.equal(pasu.rankSettled, "settling", "PB 880 passed Ermine 870, the usual level has not");
+  assert.deepEqual(pasu.baseRank, { index: 2, name: "Ermine", score: 870 });
+  assert.deepEqual(pasu.nextRank, { index: 3, name: "Puffin", score: 950, pbGap: 70, usualGap: 91.5 });
+  assert.deepEqual(pasu.subGoal, { score: 870, reason: "settle" });
+  assert.equal(pasu.weeklyUsual.length, 6);
+  assert.equal(pasu.trend4w, null, "the sample has only ten days of history");
+
+  const micro = view.scenarios.find((s) => s.name === "Micro Flick")!;
+  assert.deepEqual([micro.latestSide, micro.bestSide, micro.latestVsUsual], [null, null, null], "not played today");
+});
+
+test("today: four-week trend of the usual level and the time to the sub-goal", () => {
+  const scenarios = [{ name: "Trend", category: "C", subcategory: "S", rankMaxes: [100, 200, 300] }];
+  // Ten runs on the Wednesday of each of the last five weeks and on Monday of this week: 100, 110, ... 150.
+  const days = [new Date(2026, 8, 30), new Date(2026, 9, 7), new Date(2026, 9, 14), new Date(2026, 9, 21), new Date(2026, 9, 28), new Date(2026, 10, 2)];
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const records = days.flatMap((day, week) =>
+    Array.from({ length: 10 }, (_, i) => ({
+      id: `t${week}-${i}`,
+      scenario: "Trend",
+      score: 100 + 10 * week,
+      date: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T20:${pad(i)}:00`,
+      source: "csv" as const,
+    })),
+  );
+  const view = todayScreen({ scenarios, rankColors, recordsForScenario: recordsLookup(records), exclusions: {}, now: NOW });
+  const trend = view.scenarios[0];
+  assert.deepEqual(trend.weeklyUsual, [100, 110, 120, 130, 140, 150]);
+  assert.deepEqual(trend.weeklyBest, [100, 110, 120, 130, 140, 150]);
+  assert.equal(trend.trend4w, 40);
+  assert.equal(trend.rankSettled, "solid");
+  assert.deepEqual(trend.subGoal, { score: 155, reason: "raise-normal" }, "every run is 150, so the goal is one step above");
+  assert.equal(trend.etaWeeks, 1, "10 points a week, 5 to go");
+});
+
+test("today: sub-goal and normal-range rules", () => {
+  const ermine = { index: 2, name: "Ermine", score: 870 };
+  const puffin = { index: 3, name: "Puffin", score: 950 };
+  assert.deepEqual(subGoalFor(851, [842, 860], ermine, puffin), { score: 870, reason: "settle" });
+  assert.deepEqual(subGoalFor(905, [893, 914], ermine, puffin), { score: 915, reason: "raise-normal" });
+  assert.deepEqual(subGoalFor(940, [930, 948], ermine, puffin), { score: 950, reason: "next-rank" });
+  assert.equal(subGoalFor(905, null, ermine, puffin), null, "no normal range yet");
+  assert.equal(subGoalFor(null, [1, 2], null, puffin), null);
+
+  assert.equal(bandSide(870, [842, 860], 851), "above");
+  assert.equal(bandSide(850, [842, 860], 851), "in");
+  assert.equal(bandSide(842, [842, 860], 851), "in", "the edges belong to the range");
+  assert.equal(bandSide(800, [842, 860], 851), "below");
+  assert.equal(bandSide(855, null, 851), "in", "without a range: within 1% of the usual level");
+  assert.equal(bandSide(870, null, 851), "above");
+  assert.equal(bandSide(null, [842, 860], 851), null);
+});
+
+test("today across benchmarks: each keeps its own ranks, a shared scenario shows once", () => {
+  const { scenarios, records } = todayFixture();
+  const lookup = recordsLookup(records);
+  const input = (list: typeof scenarios) => ({ scenarios: list, rankColors, recordsForScenario: lookup, exclusions: {}, now: NOW });
+  // "Pasu Reading" is followed in both benchmarks.
+  const first = scenarios.slice(0, 4);
+  const second = scenarios.slice(3);
+  const view = todayAcross([{ id: "a", input: input(first) }, { id: "b", input: input(second) }]);
+  const single = buildToday();
+
+  assert.equal(view.scenarios.length, 6, "the shared scenario once, under the first benchmark");
+  assert.deepEqual(view.scenarios.filter((s) => s.name === "Pasu Reading").map((s) => s.benchmarkId), ["a"]);
+  assert.equal(scenarioKey(view.scenarios[0]), "a|Smoothbot Arm");
+  assert.deepEqual(view.benchmarkRuns, { a: 9, b: 1 }, "each benchmark still counts its own runs");
+  assert.deepEqual(view.totals, single.totals, "same runs, same totals: the shared scenario is not counted twice");
+  assert.equal(view.feed.length, single.feed.length);
+  assert.deepEqual(view.feed.map((run) => run.key), single.feed.map((run) => run.key));
+  assert.equal(view.feed.find((run) => run.scenarioName === "Smoothbot Arm")?.benchmarkId, "a");
+  assert.deepEqual(view.played.map((s) => s.name), ["Pasu Reading", "Speed Switch", "Wrist Strafe", "Smoothbot Arm"]);
+
+  const onlyB = todayAcross([{ id: "b", input: input(second) }]);
+  assert.deepEqual(onlyB.played.map((s) => s.name), ["Pasu Reading"]);
+  assert.equal(onlyB.totals.countedRuns, 1);
 });
 
 test("map: scenario rows use PB rank, weekly averages and the stable marker", () => {

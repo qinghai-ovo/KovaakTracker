@@ -15,7 +15,7 @@ export interface BenchmarkInfo {
   syncedAt: string | null;
 }
 
-/** One benchmark difficulty the player follows; shown in the sidebar in the player's order. */
+/** One benchmark difficulty the player follows; shown on the overview in the player's order. */
 export interface TrackedBenchmark {
   id: string;
   benchmark: string;
