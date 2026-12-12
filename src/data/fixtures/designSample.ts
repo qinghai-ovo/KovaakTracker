@@ -1,4 +1,5 @@
 // Sample data from the v2 design canvas (Today / Map screens), turned into real records.
+import { localIso } from "../../domain/day.ts";
 import type { BenchmarkScenario, ScoreRecord } from "../../domain/types.ts";
 
 export const rankColors: Record<string, string> = {
@@ -20,11 +21,6 @@ export function sampleThresholds(base: number): number[] {
 
 /** "Now" in the design: Tuesday 2026-11-03, 21:00 local time. */
 export const NOW = new Date(2026, 10, 3, 21, 0, 0);
-
-function localIso(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
-}
 
 function run(scenario: string, score: number, date: Date): ScoreRecord {
   const iso = localIso(date);

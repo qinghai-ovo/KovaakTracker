@@ -16,6 +16,7 @@ import {
   followedWithout,
   type LiveState,
   LEGACY_STORAGE_KEY,
+  manualRecord,
   newManualId,
   parseAppStore,
   snapshotFromLegacy,
@@ -27,7 +28,7 @@ import {
 import { syncThresholds } from "./thresholdSync.ts";
 import { compactRecord, indexedDbRecordStore, memoryRecordStore, type RecordStore } from "./recordStore.ts";
 import { folderPermission, folderPickerSupported, listStatsFiles, pickStatsFolder, rememberedStatsFolder } from "./statsFolder.ts";
-import { trackedId, type FolderAccess, type ManualRunInput, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
+import { trackedId, type FolderAccess, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
 
 /** How often the remembered stats folder is checked for new files (also while the page is in the background). */
 const POLL_MS = 15_000;
@@ -201,15 +202,6 @@ export function createBrowserData({
       if (clock().getMinutes() !== snapshot.now.getMinutes()) rebuild();
     }, 30_000);
   }
-
-  const manualRecord = (id: string, input: ManualRunInput): ScoreRecord => ({
-    id,
-    scenario: input.scenario,
-    score: input.score,
-    date: new Date(input.date).toISOString(),
-    note: input.note,
-    source: "manual",
-  });
 
   // ---- Stats import ---------------------------------------------------------------
 

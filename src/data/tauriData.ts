@@ -18,6 +18,7 @@ import {
   followedWith,
   followedWithout,
   LEGACY_STORAGE_KEY,
+  manualRecord,
   newManualId,
   snapshotFromLegacy,
   trackedRefs,
@@ -42,7 +43,7 @@ import {
   type Restored,
   type StoredRun,
 } from "./tauriRows.ts";
-import { trackedId, type FailedImport, type ManualRunInput, type RestoreReport, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
+import { trackedId, type FailedImport, type RestoreReport, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
 
 /** Where the interim desktop app (before the database) remembered the stats folder. */
 export const DESKTOP_STATS_DIR_KEY = "kovaak-tracker-desktop-stats-dir";
@@ -284,15 +285,6 @@ export function createTauriData({
     legacy = { ...legacy, recordExclusions: next };
     rebuild();
   }
-
-  const manualRecord = (id: string, input: ManualRunInput): ScoreRecord => ({
-    id,
-    scenario: input.scenario,
-    score: input.score,
-    date: new Date(input.date).toISOString(),
-    note: input.note,
-    source: "manual",
-  });
 
   function saveManual(record: ScoreRecord) {
     const run = runFromRecord(record, "manual");

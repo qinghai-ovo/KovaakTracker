@@ -1,3 +1,4 @@
+import { localIso } from "../domain/day.ts";
 import { excludeRecordManually, toggleRecordCounted } from "../domain/exclusions.ts";
 import { emptySetupProfile } from "../domain/reviewInputs.ts";
 import { defaultScreenSettings } from "../domain/screens/shared.ts";
@@ -19,11 +20,6 @@ import { newManualId } from "./legacyState.ts";
 import { defaultPreferences, trackedId, type TrackedBenchmark, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
 
 const DEMO_BENCHMARK = "Viscose S2";
-
-function localIso(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
 
 function scaleScenarios(scenarios: BenchmarkScenario[], factor: number): BenchmarkScenario[] {
   return scenarios.map((scenario) => ({
