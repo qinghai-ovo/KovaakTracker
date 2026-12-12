@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { dataScreen, resolveScenarioName } from "../../src/domain/screens/data.ts";
 import { currentTrainingWeek, journalScreen, trainingMinutes, weeklyReviewScreen } from "../../src/domain/screens/journal.ts";
 import { excludeRecordManually } from "../../src/domain/exclusions.ts";
+import { weeklyReviewMarkdown } from "../../src/domain/weeklyReview.ts";
 import { NOW, rankColors, recordsLookup, todayFixture, unmatchedRecords } from "../../src/data/fixtures/designSample.ts";
 
 test("data: statuses, filters and unmatched scenarios", () => {
@@ -96,4 +97,38 @@ test("journal: weekly review counts only runs that count, by training day", () =
 
   const ignored = weeklyReviewScreen({ ...input, exclusions: excludeRecordManually(todayRun, {}) }, week);
   assert.equal(pasu(ignored).avgScore, 858, "an ignored run leaves the weekly average");
+});
+
+test("journal: weekly review puts the weakest category first and copies as Markdown", () => {
+  const scenarios = [
+    { name: "Smooth Easy", category: "Tracking", subcategory: "Smooth", rankMaxes: [100, 200, 300] },
+    { name: "Smooth Hard", category: "Tracking", subcategory: "Smooth", rankMaxes: [100, 200, 300] },
+    { name: "Speed Click", category: "Clicking", subcategory: "Speed", rankMaxes: [50, 100, 150] },
+  ];
+  const runs: Array<[string, number, string]> = [
+    ["Smooth Easy", 150, "2026-05-20T20:00:00"], // last week
+    ["Smooth Hard", 200, "2026-05-20T20:00:00"],
+    ["Speed Click", 100, "2026-05-20T20:00:00"],
+    ["Smooth Easy", 90, "2026-05-26T20:00:00"], // this week
+    ["Smooth Easy", 110, "2026-05-27T20:00:00"],
+    ["Smooth Easy", 0, "2026-05-27T20:30:00"],
+    ["Smooth Hard", 150, "2026-05-27T20:00:00"],
+    ["Speed Click", 130, "2026-05-26T20:00:00"],
+  ];
+  const records = runs.map(([scenario, score, date], i) => ({ id: `r${i}`, scenario, score, date, source: "csv" as const }));
+  const input = { scenarios, rankColors: { Bronze: "#a", Silver: "#b", Gold: "#c" }, recordsForScenario: recordsLookup(records), exclusions: {}, now: new Date(2026, 4, 27, 22) };
+  const review = weeklyReviewScreen(input, currentTrainingWeek(input));
+
+  assert.deepEqual(review.weakCategories.map((c) => [c.label, c.trainedScenarioCount, c.scenarioCount]), [["Tracking / Smooth", 2, 2], ["Clicking / Speed", 1, 1]]);
+  assert.deepEqual(review.previousRange, { start: "2026-05-18", end: "2026-05-24" });
+  assert.deepEqual(weeklyReviewMarkdown(review, 2).split("\n"), [
+    "## Weekly Review: 2026-05-25 - 2026-05-31",
+    "",
+    "### 最弱分类",
+    "1. Tracking / Smooth — 当前 41.67%, 上周 58.33%, Δ -16.67%",
+    "   - Smooth Easy: 100, Bronze/33.33%",
+    "   - Smooth Hard: 150, Bronze/50%",
+    "2. Clicking / Speed — 当前 86.67%, 上周 66.67%, Δ +20%",
+    "   - Speed Click: 130, Silver/86.67%",
+  ], "the zero-score run is left out of Smooth Easy");
 });

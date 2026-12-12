@@ -154,6 +154,58 @@ test("benchmark sync keeps the list when EVXL fails and stores the KovaaK thresh
   assert.ok(snapshot.benchmark.syncedAt);
 });
 
+/** EVXL (page → app bundle → route → data chunk) and KovaaK as the benchmark sync reads them; anything not given fails. */
+function benchmarkSites({ evxl, kovaak }: { evxl?: unknown[]; kovaak?: unknown }): typeof fetch {
+  const evxlPages: Record<string, string> = {
+    "https://evxl.app/benchmarks/Viscose%20Benchmarks%20S2": 'import("../_app/immutable/entry/app.a.js")',
+    "https://evxl.app/_app/immutable/entry/app.a.js": '"../nodes/9.b.js"',
+    "https://evxl.app/_app/immutable/nodes/9.b.js": 'from"../chunks/c.js"',
+    "https://evxl.app/_app/immutable/chunks/c.js": `JSON.parse(\`${JSON.stringify(evxl)}\`)`,
+  };
+  return (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (kovaak && url.startsWith("https://kovaaks.com/")) return new Response(JSON.stringify(kovaak));
+    if (evxl && url in evxlPages) return new Response(evxlPages[url]);
+    return new Response("nope", { status: 500 });
+  }) as typeof fetch;
+}
+
+test("benchmark sync adds the benchmarks EVXL lists and keeps saved thresholds when KovaaK fails", async () => {
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(savedState()) });
+  const evxl = [
+    { benchmarkName: "Viscose Benchmarks S2", difficulties: [{ difficultyName: "Easier", kovaaksBenchmarkId: 2335, scenarios: [] }, { difficultyName: "Medium", kovaaksBenchmarkId: 2336 }] },
+    { benchmarkName: "Viscose Benchmarks S1", difficulties: [{ difficultyName: "Novice" }] },
+    { benchmarkName: "Someone Else", difficulties: [{ difficultyName: "Hard" }] },
+  ];
+  const data = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([]), fetchImpl: benchmarkSites({ evxl }) });
+  const message = await data.syncBenchmark!();
+  assert.match(message, /已更新 2 个 benchmark/);
+  assert.match(message, /读取 Easier 段位线失败/);
+  const snapshot = data.getSnapshot();
+  assert.deepEqual(snapshot.catalog, [
+    { benchmark: "Viscose Benchmarks S2", difficulties: ["Easier", "Medium"] },
+    { benchmark: "Viscose Benchmarks S1", difficulties: ["Novice"] },
+  ]);
+  assert.deepEqual(snapshot.benchmark.scenarios.map((scenario) => scenario.rankMaxes), [sampleThresholds(2000)], "EVXL lists no thresholds; the saved ones stay");
+});
+
+test("benchmark sync files KovaaK's flat categories the way its benchmark page does", async () => {
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(savedState()) });
+  // Only the trailing space tells "Speed " (Flick Tech) from "Speed" (Reactive Tracking).
+  const kovaak = {
+    categories: {
+      "Speed ": { scenarios: { "ww4t Voltaic": { rank_maxes: [90, 100] } } },
+      Speed: { scenarios: { "VT Aether Novice S5 Hard Bot 1 90%": { rank_maxes: [1550, 2150] } } },
+    },
+  };
+  const data = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([]), fetchImpl: benchmarkSites({ kovaak }) });
+  await data.syncBenchmark!();
+  assert.deepEqual(data.getSnapshot().benchmark.scenarios.map((scenario) => [scenario.name, scenario.category, scenario.subcategory, scenario.rankMaxes]), [
+    ["ww4t Voltaic", "Flick Tech", "Speed", [90, 100]],
+    ["VT Aether Novice S5 Hard Bot 1 90%", "Reactive Tracking", "Speed", [1550, 2150]],
+  ]);
+});
+
 const settle = async (data: { getSnapshot(): { loading: boolean } }) => {
   for (let i = 0; i < 50 && data.getSnapshot().loading; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 };
