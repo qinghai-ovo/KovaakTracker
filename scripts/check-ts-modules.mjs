@@ -6,17 +6,12 @@ const stats = await import("../src/domain/stats.ts");
 const scenario = await import("../src/domain/scenario.ts");
 const csv = await import("../src/services/csv.ts");
 const rank = await import("../src/domain/rank.ts");
-const dailyReview = await import("../src/domain/dailyReview.ts");
 const weeklyReview = await import("../src/domain/weeklyReview.ts");
 const exclusions = await import("../src/domain/exclusions.ts");
 const reviewInputs = await import("../src/domain/reviewInputs.ts");
-const records = await import("../src/domain/records.ts");
 const storage = await import("../src/services/storage.ts");
-const manualRecords = await import("../src/domain/manualRecords.ts");
-const selections = await import("../src/react/app/selections.ts");
 const benchmark = await import("../src/services/benchmark.ts");
 const fileImport = await import("../src/services/fileImport.ts");
-const backup = await import("../src/services/backup.ts");
 const fallback = await import("../src/data/benchmarkFallback.ts");
 const browserFetch = await import("../src/services/browserFetch.ts");
 
@@ -67,117 +62,6 @@ for (let score = 1; score <= 500; score += 1) {
   assert.ok(Math.abs(progress - segmentAverage) < 1e-9, `progress should match rank segment fill at score ${score}`);
 }
 
-const firstRankPerformance = dailyReview.buildDailyReviewPerformanceRankings({
-  dateKey: "2026-05-21",
-  scenarios: [{ name: "First Rank", rankMaxes: progressThresholds }],
-  sessions: new Map([
-    [
-      "First Rank",
-      [
-        { dateKey: "2026-05-21", count: 1, avg: 100, best: 100, worst: 100, median: 100 },
-        { dateKey: "2026-05-20", count: 1, avg: 99, best: 99, worst: 99, median: 99 },
-      ],
-    ],
-  ]),
-});
-assert.ok(firstRankPerformance.items[0].progressDelta > 0, "reaching the first rank should count as improvement over a score just below it");
-
-const sampleRecords = [
-  { scenario: "VT Smoothbot", score: 100, date: "2026-05-21T01:00:00.000Z" },
-  { scenario: "VT Smoothbot", score: 200, date: "2026-05-21T02:00:00.000Z" },
-  { scenario: "VT Smoothbot", score: 300, date: "2026-05-20T02:00:00.000Z" },
-];
-const sessions = dailyReview.buildDailySessionsByScenario(scenarios, (name) => sampleRecords.filter((record) => scenario.sameScenario(record.scenario, name)));
-assert.equal(dailyReview.latestDailyReviewDate(sessions), "2026-05-21");
-assert.equal(sessions.get("VT Smoothbot")[0].avg, 150);
-assert.equal(sessions.get("VT Smoothbot")[0].best, 200);
-assert.equal(sessions.get("VT Smoothbot")[0].worst, 100);
-assert.equal(sessions.get("VT Smoothbot")[0].median, 150);
-
-const reviewScenarios = [
-  { name: "Good", rankMaxes: [100, 200, 300] },
-  { name: "Weak", rankMaxes: [100, 200, 300] },
-  { name: "Rested", rankMaxes: [100, 200, 300] },
-];
-const reviewSessions = new Map([
-  [
-    "Good",
-    [
-      { dateKey: "2026-05-21", count: 3, avg: 240, best: 260, worst: 220, median: 240 },
-      { dateKey: "2026-05-20", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-      { dateKey: "2026-05-19", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-      { dateKey: "2026-05-18", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-      { dateKey: "2026-05-17", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-    ],
-  ],
-  [
-    "Weak",
-    [
-      { dateKey: "2026-05-21", count: 3, avg: 120, best: 145, worst: 100, median: 115 },
-      { dateKey: "2026-05-20", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-      { dateKey: "2026-05-19", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-      { dateKey: "2026-05-18", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-      { dateKey: "2026-05-17", count: 3, avg: 180, best: 190, worst: 170, median: 180 },
-    ],
-  ],
-  [
-    "Rested",
-    [{ dateKey: "2026-05-20", count: 3, avg: 280, best: 290, worst: 270, median: 280 }],
-  ],
-]);
-const performance = dailyReview.buildDailyReviewPerformanceRankings({
-  dateKey: "2026-05-21",
-  limit: 1,
-  rankColors: { Bronze: "#a", Silver: "#b", Gold: "#c" },
-  scenarios: reviewScenarios,
-  sessions: reviewSessions,
-});
-assert.equal(performance.items.length, 2, "performance rankings should only include scenarios trained on the selected day");
-assert.equal(performance.good[0].scenarioName, "Good");
-assert.equal(performance.weak[0].scenarioName, "Weak");
-assert.ok(performance.good[0].progressDelta > 0, "good scenario should beat its recent progress baseline");
-assert.ok(performance.weak[0].progressDelta < 0, "weak scenario should trail its recent progress baseline");
-assert.deepEqual(
-  dailyReview.dailyReviewTrendPoints(reviewSessions.get("Good"), "2026-05-21", 3).map((session) => session.dateKey),
-  ["2026-05-19", "2026-05-20", "2026-05-21"],
-);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "avg", "2026-05-20"), 180);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "avg", "2026-05-21"), 240);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "best", "2026-05-21"), 260);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "worst", "2026-05-21"), 220);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "median", "2026-05-21"), 240);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "historyBest", "2026-05-21"), 260);
-assert.equal(dailyReview.dailyReviewMetricLabel("historyBest"), "历史最高");
-
-const trainingDates = dailyReview.trainingDateNavigation(reviewSessions, "2026-05-20");
-assert.equal(trainingDates.latestTrainingDate, "2026-05-21");
-assert.equal(trainingDates.previousTrainingDate, "2026-05-19");
-assert.equal(trainingDates.nextTrainingDate, "2026-05-21");
-assert.equal(trainingDates.hasPreviousTrainingDate, true);
-assert.equal(trainingDates.hasNextTrainingDate, true);
-assert.equal(dailyReview.trainingDateNavigation(reviewSessions, "2026-05-17").hasPreviousTrainingDate, false);
-assert.equal(dailyReview.trainingDateNavigation(reviewSessions, "2026-05-21").hasNextTrainingDate, false);
-const stableRecords = [
-  { scenario: "Good", score: 0, date: "2026-05-22T10:00:00.000Z" },
-  { scenario: "Good", score: Number.NaN, date: "2026-05-22T09:00:00.000Z" },
-  ...Array.from({ length: 34 }, (_, index) => ({
-    scenario: "Good",
-    score: index + 1,
-    date: index < 30 ? `2026-04-${String(index + 1).padStart(2, "0")}T08:00:00.000Z` : `2026-05-${String(index - 29).padStart(2, "0")}T08:00:00.000Z`,
-  })),
-];
-assert.equal(dailyReview.validScoreRecords(stableRecords).length, 34);
-assert.equal(dailyReview.averageRecentRuns(stableRecords, 10), 29.5);
-assert.equal(dailyReview.averageRecentRuns(stableRecords, 20), 24.5);
-assert.equal(dailyReview.averageRecentRuns(stableRecords, 30), 19.5);
-assert.equal(dailyReview.averageRecentDailySessions(reviewSessions.get("Good"), 1, "2026-05-21"), 240);
-assert.equal(dailyReview.averageRecentDailySessions(reviewSessions.get("Good"), 3, "2026-05-21"), 200);
-assert.equal(dailyReview.averageRecentDailySessions(reviewSessions.get("Good"), 5, "2026-05-21"), 192);
-assert.equal(dailyReview.stableMetricValue({ records: stableRecords, sessions: reviewSessions.get("Good"), metricKey: "run10", dateKey: "2026-05-21" }), 29.5);
-assert.equal(dailyReview.stableMetricValue({ records: stableRecords, sessions: reviewSessions.get("Good"), metricKey: "session3", dateKey: "2026-05-21" }), 200);
-assert.equal(dailyReview.dailyReviewValue(reviewSessions.get("Good"), undefined, "session5", "2026-05-21"), 192);
-assert.equal(dailyReview.stableMetricLabel("run20"), "最近 20 runs 均分");
-
 const week = weeklyReview.naturalWeekRange(new Date("2026-05-27T12:00:00+09:00"));
 assert.deepEqual(week, { start: "2026-05-25", end: "2026-05-31" });
 assert.deepEqual(weeklyReview.previousWeekRange(week), { start: "2026-05-18", end: "2026-05-24" });
@@ -220,13 +104,6 @@ assert.equal(weekly.weakCategories.at(-1).label, "Clicking / Speed");
 assert.match(weeklyReview.weeklyReviewMarkdown(weekly, 2), /^## Weekly Review: 2026-05-25 - 2026-05-31/);
 assert.match(weeklyReview.weeklyReviewMarkdown(weekly, 2), /### 最弱分类/);
 assert.match(weeklyReview.weeklyReviewMarkdown(weekly, 2), /1\. Utility \/ Missing/);
-
-const index = records.buildRecordIndex({
-  csvRecords: [{ scenario: "VT Smoothbot", rawScenario: "VT Smoothbot Challenge", score: 10, date: "2026-05-21T00:00:00.000Z", source: "csv" }],
-  manualRecords: [{ scenario: "1wall 6targets small", score: 90, date: "2026-05-22T00:00:00.000Z", source: "manual" }],
-  scenarios,
-});
-assert.equal(index.matched.length, 2);
 
 const normalized = storage.normalizeState({ selectedScenario: "VT Smoothbot" }, [{ benchmarkName: "Fallback" }]);
 assert.equal(normalized.selectedScenario, "VT Smoothbot");
@@ -285,20 +162,6 @@ assert.equal(emptyStorageState.benchmarks[0].difficulties.length, 4);
 assert.deepEqual(emptyStorageState.dailyReviews, {});
 assert.equal(emptyStorageState.defaultSetupProfile.mouse, "");
 assert.equal(typeof emptyStorageState.recordExclusions, "object");
-assert.doesNotThrow(() => storage.saveState("key", emptyStorageState, {
-  selectedBenchmark: emptyStorageState.selectedBenchmark,
-  selectedDifficulty: emptyStorageState.selectedDifficulty,
-  selectedScenario: emptyStorageState.selectedScenario,
-  dailyReviewDate: emptyStorageState.dailyReviewDate,
-  dailyReviewDateIsManual: false,
-  dailyReviewMetric: emptyStorageState.dailyReviewMetric,
-  dailyReviewScope: emptyStorageState.dailyReviewScope,
-}, {
-  getItem: () => null,
-  setItem: () => {
-    throw new Error("quota");
-  },
-}));
 
 const exclusionRecords = [
   { id: "old-1", scenario: "Good", score: 100, date: "2026-05-01T08:00:00.000Z", source: "csv" },
@@ -332,8 +195,6 @@ const normalizedReview = reviewInputs.normalizeDailyReviewEntry({ dateKey: "2026
 assert.equal(normalizedReview.note, "ok");
 assert.equal(normalizedReview.setupOverride.dpi, "1600");
 
-assert.equal(manualRecords.upsertManualRecord([], { scenario: "A", score: 1, date: new Date("2026-05-21"), note: "" }, null, () => "id").length, 1);
-assert.equal(selections.ensureSelectedScenario("missing", ["A"], []), "all");
 assert.equal(benchmark.mergeBenchmarks([{ benchmarkName: "A" }], [{ benchmarkName: "B" }]).length, 2);
 assert.deepEqual(
   benchmark.flattenBenchmarkApiData({
@@ -372,7 +233,6 @@ assert.deepEqual(
   },
 );
 assert.equal(fileImport.mergeImportedCsvRecords([], [{ source: "csv", note: "a.csv", scenario: "A", score: 1, date: "2026-05-21" }]).length, 1);
-assert.equal(typeof backup.readJsonFile, "function");
 globalThis.window = { location: { hostname: "127.0.0.1", port: "5173" } };
 assert.equal(browserFetch.localDevProxyUrl("https://evxl.app/benchmarks/Viscose%20Benchmarks%20S2"), "/evxl-proxy/benchmarks/Viscose%20Benchmarks%20S2");
 assert.equal(

@@ -108,35 +108,6 @@ export function loadState(storageKey: string, fallbackBenchmarks: Benchmark[] = 
   }
 }
 
-export interface StateSelections {
-  selectedBenchmark: string;
-  selectedDifficulty: string;
-  selectedScenario: string;
-  dailyReviewDate: string;
-  dailyReviewDateIsManual: boolean;
-  dailyReviewMetric: string;
-  dailyReviewScope: string;
-}
-
-export function applySelectionsToState<T extends AppState>(state: T, selections: StateSelections): T {
-  state.selectedBenchmark = selections.selectedBenchmark;
-  state.selectedDifficulty = selections.selectedDifficulty;
-  state.selectedScenario = selections.selectedScenario;
-  state.dailyReviewDate = selections.dailyReviewDateIsManual ? selections.dailyReviewDate : "";
-  state.dailyReviewMetric = selections.dailyReviewMetric;
-  state.dailyReviewScope = selections.dailyReviewScope;
-  return state;
-}
-
-export function saveState(storageKey: string, state: AppState, selections: StateSelections, storage: StorageLike = localStorage): void {
-  applySelectionsToState(state, selections);
-  try {
-    storage.setItem(storageKey, JSON.stringify(state));
-  } catch {
-    // Keep the in-memory app usable if browser storage quota is exceeded.
-  }
-}
-
 export function openHandleDb(indexedDb: IDBFactory, dbName: string, storeName: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(dbName, 1);

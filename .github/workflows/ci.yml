@@ -29,16 +29,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # These two older checks build fixtures from UTC timestamps but assert
-      # local wall-clock times, so they only pass in the time zone they were
-      # written in. The tests under tests/ do not depend on the time zone.
+      # This older check builds fixtures from UTC timestamps but asserts local
+      # wall-clock times, so it only passes in the time zone it was written
+      # in. The tests under tests/ do not depend on the time zone.
       - name: Module checks
         run: npm run check:ts-modules
-        env:
-          TZ: Asia/Tokyo
-
-      - name: Classic UI parity checks
-        run: npm run check:react-parity
         env:
           TZ: Asia/Tokyo
 

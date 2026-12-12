@@ -24,7 +24,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: "index.html",
-        react: "react.html",
         app: "app.html",
       },
     },

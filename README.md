@@ -21,7 +21,7 @@ A local-first app for tracking KovaaK benchmark scores, ranks, and training prog
 - Vite
 - Tauri 2 desktop shell (Rust)
 - CSS and Lucide icons
-- Canvas charts
+- SVG charts
 - Browser localStorage for tracker data
 - IndexedDB for stats folder handles
 
@@ -34,7 +34,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/).
+Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/). To look around with sample data instead of your own, open [http://127.0.0.1:5173/?demo](http://127.0.0.1:5173/?demo).
 
 ### Desktop app (in development)
 
@@ -62,23 +62,24 @@ To try a build without touching your data, set `KOVAAK_TRACKER_DATA_DIR` to anot
 | `npm run typecheck` | Check TypeScript types. |
 | `npm run check:ts-modules` | Run core data and service checks. |
 | `npm run check:fallback` | Check bundled benchmark metadata. |
-| `npm run check:react-parity` | Check React data calculations and storage behavior. |
 | `npm run check:csv-parity -- "<stats folder>"` | Check that the desktop importer (Rust) reads a stats folder exactly like the browser version. Needs Rust. |
-| `npm run capture:ui-qa` | Capture UI screenshots. |
 | `npm run build` | Build the app into `dist/`. |
 | `npm run tauri dev` | Run the desktop app in development mode. |
 | `npm run tauri build` | Build the desktop app and its Windows installer. |
 
 ## Layout
 
-- `index.html`: application entry.
-- `react.html`: React page entry for Vite.
-- `styles.css`: shared application styles.
-- `src/react/`: views, components, hooks, and UI styles.
-- `src/core/`: CSV parsing, scenario matching, metrics, ranks, reviews, and storage.
-- `src/services/`: file import, backups, and benchmark requests.
-- `src/data/`: bundled benchmark metadata.
-- `scripts/`: regression checks and screenshot capture.
+- `app.html`: page entry, for both the browser and the desktop app.
+- `index.html`: redirects to `app.html`.
+- `src/app/`: app shell, navigation, and backup import.
+- `src/screens/`: the Today, overview, journal, data, and settings screens.
+- `src/ui/`: shared components, styles, and PNG export.
+- `src/domain/`: scenario matching, metrics, ranks, reviews, and what each screen shows (`src/domain/screens/`).
+- `src/data/`: data sources for the browser, the desktop app, and the sample data, plus bundled benchmark metadata.
+- `src/services/`: CSV parsing, file import, storage, and benchmark requests.
+- `src-tauri/`: desktop shell (Rust): SQLite database, stats folder watcher, and importer.
+- `tests/`: unit tests.
+- `scripts/`: module, benchmark fallback, and CSV parser checks.
 
 ## Data Sources
 
