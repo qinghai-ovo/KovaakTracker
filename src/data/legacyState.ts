@@ -4,9 +4,9 @@ import type { SuspiciousPolicy } from "../domain/exclusions.ts";
 import type { StableWindow } from "../domain/metrics.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import { defaultScreenSettings, type ScreenSettings } from "../domain/screens/shared.ts";
-import type { AppState, Benchmark, DailyReviewEntry, DailyReviewTableSettings } from "../domain/types.ts";
+import type { AppState, Benchmark, DailyReviewEntry, DailyReviewTableSettings, ScoreRecord } from "../domain/types.ts";
 import { normalizeDailyReviewTableSettings } from "../services/storage.ts";
-import { defaultPreferences, trackedId, type AppPreferences, type CatalogEntry, type DayEntry, type FailedImport, type FolderAccess, type MoodKey, type RestoreReport, type TodayPlanItem, type TrackedBenchmark, type TrackerSnapshot } from "./trackerData.ts";
+import { defaultPreferences, trackedId, type AppPreferences, type CatalogEntry, type DayEntry, type FailedImport, type FolderAccess, type ManualRunInput, type MoodKey, type RestoreReport, type TodayPlanItem, type TrackedBenchmark, type TrackerSnapshot } from "./trackerData.ts";
 
 /** localStorage key the classic app reads and writes. */
 export const LEGACY_STORAGE_KEY = "kovaak-benchmark-tracker-v2";
@@ -242,6 +242,18 @@ export function newManualId(existing: Array<{ id?: string }>, ms: number): strin
   let id = `manual-${ms}`;
   for (let n = 2; taken.has(id); n += 1) id = `manual-${ms}-${n}`;
   return id;
+}
+
+/** A manual run from the data page as the classic app stores it, dated in UTC. */
+export function manualRecord(id: string, input: ManualRunInput): ScoreRecord {
+  return {
+    id,
+    scenario: input.scenario,
+    score: input.score,
+    date: new Date(input.date).toISOString(),
+    note: input.note,
+    source: "manual",
+  };
 }
 
 /** Writes a day's note into the classic app's daily reviews (keeping its other fields). */
