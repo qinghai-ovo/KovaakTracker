@@ -1,10 +1,17 @@
 export async function exportElementAsPng(element: HTMLElement, fileName: string): Promise<void> {
   const rect = element.getBoundingClientRect();
-  const width = Math.ceil(rect.width);
+  const nodes = Array.from(element.querySelectorAll<HTMLElement>("*"));
+  const scrolledX = nodes.flatMap((node, index) => (/auto|scroll/.test(getComputedStyle(node).overflowX) && node.scrollWidth > node.clientWidth ? [index] : []));
+  const hiddenWidth = Math.max(0, ...scrolledX.map((index) => nodes[index].scrollWidth - nodes[index].clientWidth));
+  const width = Math.ceil(rect.width + hiddenWidth);
   const height = Math.ceil(Math.max(rect.height, element.scrollHeight));
   if (!width || !height) throw new Error("Cannot export an empty element.");
 
   const clone = element.cloneNode(true) as HTMLElement;
+  const cloneNodes = clone.querySelectorAll<HTMLElement>("*");
+  scrolledX.forEach((index) => {
+    cloneNodes[index].style.overflow = "visible";
+  });
   clone.querySelectorAll("[data-export-ignore='true']").forEach((node) => node.remove());
   clone.style.width = `${width}px`;
   clone.style.height = `${height}px`;
