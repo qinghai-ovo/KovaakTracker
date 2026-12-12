@@ -123,5 +123,4 @@ a.btn-primary:hover { color: #fff; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: livepulse 2s ease-out infinite; }
 .live-dot.is-off { animation: none; background: var(--faint); }
 @keyframes toastin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.toast { position: fixed; right: 34px; bottom: 30px; max-width: 420px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; background: var(--text); color: var(--bg); box-shadow: 0 18px 40px rgba(15, 22, 38, 0.16); animation: toastin 0.25s ease-out; font-size: 13px; z-index: 10; }
-@media (prefers-reduced-motion: reduce) { .live-dot, .toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
