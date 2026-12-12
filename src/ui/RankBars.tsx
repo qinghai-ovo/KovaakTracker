@@ -7,21 +7,16 @@ interface RankLadderProps {
   styles: RankStyle[];
   /** Score the segments are filled to (the personal best). */
   score: number | null;
-  /** Ladder positions (0..100) for the filled PB marker and the hollow stable marker. */
-  pbProgress?: number | null;
+  /** Ladder position (0..100) of the hollow stable marker. */
   stableProgress?: number | null;
-  /** Ladder position (0..100) of today's average, drawn as a diamond. */
-  averageProgress?: number | null;
-  markerColor?: string;
-  size?: "lg" | "sm";
   /** Highest rank reached (the PB rank); its segment is drawn taller with a ring. -1 or omitted: none. */
   currentIndex?: number;
 }
 
-/** The rank bar, filled to the PB, with optional PB (filled), stable (hollow) and today's average (diamond) markers. */
-export function RankLadder({ thresholds, styles, score, pbProgress, stableProgress, averageProgress, markerColor, size = "lg", currentIndex = -1 }: RankLadderProps) {
+/** The rank bar, filled to the PB, with an optional hollow stable marker. */
+export function RankLadder({ thresholds, styles, score, stableProgress, currentIndex = -1 }: RankLadderProps) {
   return (
-    <span className={`rank-ladder rank-ladder--${size}`}>
+    <span className="rank-ladder">
       {thresholds.map((threshold, index) => {
         const style = styles[index];
         const fill = score === null ? 0 : rankSegmentFill(score, thresholds, index);
@@ -39,12 +34,6 @@ export function RankLadder({ thresholds, styles, score, pbProgress, stableProgre
       {stableProgress !== null && stableProgress !== undefined ? (
         <span className="rank-ladder__stable" title="稳定水平" style={{ left: `${stableProgress}%` }} />
       ) : null}
-      {averageProgress !== null && averageProgress !== undefined ? (
-        <span className="rank-ladder__avg" title="今日均分" style={{ left: `${averageProgress}%` }} />
-      ) : null}
-      {pbProgress !== null && pbProgress !== undefined ? (
-        <span className="rank-ladder__pb" title="个人最佳" style={{ left: `${pbProgress}%`, "--marker": markerColor } as CSSProperties} />
-      ) : null}
     </span>
   );
 }
@@ -57,7 +46,6 @@ interface RankPaletteProps {
   ringGap?: string;
 }
 
-/** Compact strip of all ranks with the current one highlighted (sidebar, category headers). */
 export function RankPalette({ styles, currentIndex, ringGap = "var(--surface)" }: RankPaletteProps) {
   return (
     <span className="rank-palette" aria-hidden="true">
@@ -73,31 +61,6 @@ export function RankPalette({ styles, currentIndex, ringGap = "var(--surface)" }
       ))}
     </span>
   );
-}
-
-export function ProgressRing({ fraction, color, size = 34 }: { fraction: number; color: string; size?: number }) {
-  const circumference = 2 * Math.PI * 15;
-  return (
-    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" style={{ flex: "none" }}>
-      <circle cx="18" cy="18" r="15" fill="none" stroke="var(--track-empty)" strokeWidth="3" />
-      <circle
-        cx="18"
-        cy="18"
-        r="15"
-        fill="none"
-        stroke={color}
-        strokeWidth="3"
-        strokeLinecap="round"
-        transform="rotate(-90 18 18)"
-        strokeDasharray={`${Math.max(0, Math.min(1, fraction)) * circumference} ${circumference}`}
-      />
-    </svg>
-  );
-}
-
-/** Legend mark for today's average, matching the ladder diamond. */
-export function LegendDiamond() {
-  return <span className="legend-diamond" />;
 }
 
 export function LegendDot({ color, hollow = false }: { color: string; hollow?: boolean }) {

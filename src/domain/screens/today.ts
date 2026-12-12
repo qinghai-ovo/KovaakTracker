@@ -1,10 +1,10 @@
 import { trainingDayKey } from "../day.ts";
 import { recordKey } from "../exclusions.ts";
-import { stableLevel, type StableWindow } from "../metrics.ts";
+import { normalBand, stableLevel, weeklyBests, weeklyStableLevels, type StableWindow } from "../metrics.ts";
 import { average } from "../stats.ts";
 import { progressPercentForScore, rankIndexForScore } from "../rank.ts";
 import { sameScenario } from "../scenario.ts";
-import { resolveSettings, scenarioSnapshot, type RankView, type ScreenInput } from "./shared.ts";
+import { rankNames, resolveSettings, scenarioSnapshot, type RankView, type ScreenInput } from "./shared.ts";
 
 export interface TodayRunView {
   key: string;
@@ -19,9 +19,13 @@ export interface TodayRunView {
   isPersonalBest: boolean;
   /** Rank index this single score reaches (-1 when unranked). */
   rankIndex: number;
+  /** Which followed benchmark the run was counted under (set by todayAcross). */
+  benchmarkId?: string;
 }
 
 export interface TodayScenarioView {
+  /** Which followed benchmark this scenario belongs to (set by todayAcross); its ranks and colours are that benchmark's. */
+  benchmarkId?: string;
   name: string;
   category: string;
   subcategory: string;
@@ -59,6 +63,74 @@ export interface TodayScenarioView {
   averageOfBest: number | null;
   /** Today's average minus the usual level. */
   averageVsUsual: number | null;
+
+  /** Normal range of the usual window: 25th and 75th percentile, null with fewer than 5 runs. */
+  usualBand: [number, number] | null;
+  /** Where the latest run, today's best and today's average fall against the normal range. */
+  latestSide: BandSide | null;
+  bestSide: BandSide | null;
+  averageSide: BandSide | null;
+  /** Latest run minus the usual level. */
+  latestVsUsual: number | null;
+  /** When the personal best was set (its first run at that score). */
+  personalBestDate: string | null;
+  /** Whether the usual level has caught up with the rank the personal best reached. */
+  rankSettled: RankSettled;
+  /** The rank line the personal best passed; null when unranked. */
+  baseRank: RankLine | null;
+  /** The next rank line, with what the personal best and the usual level still need; null at the top rank. */
+  nextRank: (RankLine & { pbGap: number; usualGap: number | null }) | null;
+  subGoal: SubGoal | null;
+  /** Usual level (measured over runs before today) and personal best at the end of each of the last 6 training weeks, oldest first. */
+  weeklyUsual: Array<number | null>;
+  weeklyBest: Array<number | null>;
+  /** Change of the usual level over the last 4 weeks. */
+  trend4w: number | null;
+  /** Weeks until the usual level reaches the sub-goal at the 4-week pace; null when not improving. */
+  etaWeeks: number | null;
+}
+
+export type BandSide = "above" | "in" | "below";
+/** solid: the usual level has passed the rank line; settling: only the personal best has; none: unranked. */
+export type RankSettled = "solid" | "settling" | "none";
+export interface RankLine {
+  index: number;
+  name: string;
+  score: number;
+}
+export interface SubGoal {
+  score: number;
+  /** settle: lift the usual level over the current rank line; raise-normal: make the top of the normal range the usual level; next-rank: the next rank line. */
+  reason: "settle" | "raise-normal" | "next-rank";
+}
+
+export const TREND_WEEKS = 6;
+
+/**
+ * Which side of the normal range a score falls on. Without a range (too few runs) a score within 1% of the usual level
+ * counts as "in".
+ */
+export function bandSide(score: number | null, band: [number, number] | null, usual: number | null): BandSide | null {
+  if (score === null) return null;
+  if (band) return score > band[1] ? "above" : score < band[0] ? "below" : "in";
+  if (usual === null) return null;
+  if (Math.abs(score - usual) < Math.max(1, Math.abs(usual) * 0.01)) return "in";
+  return score > usual ? "above" : "below";
+}
+
+const roundUpTo5 = (value: number) => Math.ceil(value / 5) * 5;
+
+/**
+ * The near goal: first settle the current rank (usual level over its line), then make today's good form — the top of the
+ * normal range — the usual level. Never beyond the next rank line.
+ */
+export function subGoalFor(usual: number | null, band: [number, number] | null, base: RankLine | null, next: RankLine | null): SubGoal | null {
+  if (usual === null) return null;
+  if (base && usual < base.score) return { score: base.score, reason: "settle" };
+  if (!band) return null;
+  const raise = Math.max(roundUpTo5(band[1]), roundUpTo5(usual + 1));
+  if (next && raise >= next.score) return { score: next.score, reason: "next-rank" };
+  return { score: raise, reason: "raise-normal" };
 }
 
 export interface TodayView {
@@ -74,6 +146,8 @@ export interface TodayView {
     newPersonalBests: number;
     playedScenarios: number;
   };
+  /** Counted runs today per benchmark id (todayAcross only), before shared scenarios are merged. */
+  benchmarkRuns?: Record<string, number>;
 }
 
 export function todayScreen(input: ScreenInput): TodayView {
@@ -117,6 +191,27 @@ export function todayScreen(input: ScreenInput): TodayView {
     const usualWindow: StableWindow = windowed === null && settings.stableWindow === "week" ? "last10" : settings.stableWindow;
     const usual = usualWindow === settings.stableWindow ? windowed : stableLevel(before, usualWindow, context);
     const { personalBest, thresholds } = snapshot;
+    const latest = counted.length ? counted[counted.length - 1] : null;
+
+    const usualBand = normalBand(before, usualWindow, context);
+    const names = rankNames(input.rankColors);
+    const rankIndex = snapshot.rank.index;
+    const baseRank: RankLine | null = rankIndex >= 0 ? { index: rankIndex, name: snapshot.rank.name, score: thresholds[rankIndex] } : null;
+    const nextIndex = rankIndex + 1;
+    const nextLine: RankLine | null = nextIndex < thresholds.length ? { index: nextIndex, name: snapshot.rank.next?.name ?? names[nextIndex] ?? "", score: thresholds[nextIndex] } : null;
+    const nextRank = nextLine
+      ? { ...nextLine, pbGap: nextLine.score - (personalBest ?? 0), usualGap: usual === null ? null : Math.max(0, nextLine.score - usual) }
+      : null;
+    const subGoal = subGoalFor(usual, usualBand, baseRank, nextLine);
+    const weeklyUsual = weeklyStableLevels(before, TREND_WEEKS, usualWindow, context);
+    const weeklyBest = weeklyBests(snapshot.counted, TREND_WEEKS, context);
+    const now4 = weeklyUsual[TREND_WEEKS - 1];
+    const then4 = weeklyUsual[TREND_WEEKS - 5];
+    const trend4w = now4 !== null && then4 !== null ? now4 - then4 : null;
+    const pace = trend4w === null ? 0 : trend4w / 4;
+    const etaWeeks = subGoal && usual !== null && pace > 0 && subGoal.score > usual ? Math.ceil((subGoal.score - usual) / pace) : null;
+    const pbRecord = personalBest === null ? undefined : snapshot.counted.find((record) => record.score === personalBest);
+
     return {
       name: scenario.name,
       category: scenario.category || "",
@@ -125,7 +220,7 @@ export function todayScreen(input: ScreenInput): TodayView {
       runs,
       countedRuns: counted.length,
       lastPlayed: runs.at(-1)?.date ?? null,
-      latest: counted.length ? counted[counted.length - 1] : null,
+      latest,
       todayAverage,
       todayBest,
       previousBest,
@@ -143,6 +238,20 @@ export function todayScreen(input: ScreenInput): TodayView {
       usualProgress: usual === null || !thresholds.length ? null : progressPercentForScore(usual, thresholds),
       averageOfBest: todayAverage !== null && personalBest ? todayAverage / personalBest : null,
       averageVsUsual: todayAverage !== null && usual !== null ? todayAverage - usual : null,
+      usualBand,
+      latestSide: bandSide(latest, usualBand, usual),
+      bestSide: bandSide(todayBest, usualBand, usual),
+      averageSide: bandSide(todayAverage, usualBand, usual),
+      latestVsUsual: latest !== null && usual !== null ? latest - usual : null,
+      personalBestDate: pbRecord?.date ?? null,
+      rankSettled: !baseRank ? "none" : usual !== null && usual >= baseRank.score ? "solid" : "settling",
+      baseRank,
+      nextRank,
+      subGoal,
+      weeklyUsual,
+      weeklyBest,
+      trend4w,
+      etaWeeks,
     };
   });
 
@@ -167,6 +276,53 @@ export function todayScreen(input: ScreenInput): TodayView {
       playedScenarios: played.length,
     },
   };
+}
+
+export interface BenchmarkInput {
+  id: string;
+  input: ScreenInput;
+}
+
+/**
+ * Today across several followed benchmarks. Each is computed with its own thresholds and rank names, then merged in the
+ * given order. A scenario followed in two benchmarks shows once, under the first; its runs count once. `benchmarkRuns`
+ * still counts each benchmark's own runs, for the filter buttons.
+ */
+export function todayAcross(benchmarks: BenchmarkInput[]): TodayView {
+  if (!benchmarks.length) throw new Error("todayAcross needs at least one benchmark");
+  const views = benchmarks.map(({ id, input }) => {
+    const view = todayScreen(input);
+    return { ...view, scenarios: view.scenarios.map((scenario) => ({ ...scenario, benchmarkId: id, runs: scenario.runs.map((run) => ({ ...run, benchmarkId: id })) })) };
+  });
+  const benchmarkRuns: Record<string, number> = {};
+  views.forEach((view, index) => (benchmarkRuns[benchmarks[index].id] = view.scenarios.reduce((sum, scenario) => sum + scenario.countedRuns, 0)));
+  const names = new Set<string>();
+  const scenarios = views.flatMap((view) => view.scenarios).filter((scenario) => (names.has(scenario.name) ? false : (names.add(scenario.name), true)));
+  const played = scenarios
+    .filter((scenario) => scenario.runs.length)
+    .sort((a, b) => new Date(b.lastPlayed!).getTime() - new Date(a.lastPlayed!).getTime());
+  const seen = new Set<string>();
+  const feed = scenarios
+    .flatMap((scenario) => scenario.runs)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .filter((run) => (seen.has(run.key) ? false : (seen.add(run.key), true)));
+  return {
+    dayKey: views[0].dayKey,
+    scenarios,
+    played,
+    feed,
+    totals: {
+      countedRuns: feed.filter((run) => run.counts).length,
+      newPersonalBests: new Set(feed.filter((run) => run.isPersonalBest).map((run) => run.scenarioName)).size,
+      playedScenarios: played.length,
+    },
+    benchmarkRuns,
+  };
+}
+
+/** Stable key of a scenario across benchmarks: the same scenario can be followed in two of them. */
+export function scenarioKey(scenario: Pick<TodayScenarioView, "benchmarkId" | "name">): string {
+  return `${scenario.benchmarkId ?? ""}|${scenario.name}`;
 }
 
 /**

@@ -54,7 +54,7 @@ export function SettingsScreen() {
               ))}
             </select>
           </SettingRow>
-          <SettingRow label="侧栏里追踪" help="勾选要追踪的难度，它们会列在侧栏里，点一下即可切换；在侧栏拖动调整顺序">
+          <SettingRow label="追踪的难度" help="勾选要追踪的难度。今天和训练日志默认显示全部追踪的难度，可以用按钮筛选；它们的综合段位在总览页顶部，点一下切换，拖动调整顺序">
             <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
               {snapshot.catalog.map((entry) => (
                 <div key={entry.benchmark} role="group" aria-label={`${entry.benchmark} 的难度`} style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>

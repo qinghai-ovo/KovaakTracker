@@ -35,3 +35,27 @@
 .tag--pb { color: var(--accent); background: rgba(14, 116, 144, 0.08); border-color: rgba(14, 116, 144, 0.4); }
 
 .journal-mood { display: flex; align-items: center; gap: 10px; }
+
+.journal-headtools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+
+.weekly-review { gap: 20px; }
+.weekly-review__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px 24px; }
+.weekly-review__controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+.weekly-review__date { display: flex; flex-direction: column; gap: 4px; }
+.weekly-review__date .input { width: 150px; min-height: 36px; padding: 4px 10px; }
+.weekly-review__section { display: flex; flex-direction: column; gap: 10px; }
+.weekly-review__bench { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.weekly-review__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.weekly-review__row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--radius-panel); background: var(--surface); border: 1px solid var(--line-strong); }
+.weekly-review__index { font-size: 15px; font-weight: 600; color: var(--muted); text-align: center; }
+.weekly-review__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.weekly-review__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.weekly-review__title strong { font-size: 14px; font-weight: 600; }
+.weekly-review__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.weekly-review__chip { padding: 3px 10px; border-radius: 12px; background: var(--surface-muted); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.weekly-review__metrics { display: flex; gap: 18px; }
+.weekly-review__metric { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.weekly-review__metric b { font-size: 15px; font-weight: 600; }
+.weekly-review__metric.is-up b { color: var(--positive); }
+.weekly-review__metric.is-down b { color: var(--negative); }
+@media (max-width: 560px) { .weekly-review__row { grid-template-columns: 24px minmax(0, 1fr); } .weekly-review__metrics { grid-column: 2; } }

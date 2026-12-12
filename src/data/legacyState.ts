@@ -4,7 +4,8 @@ import type { SuspiciousPolicy } from "../domain/exclusions.ts";
 import type { StableWindow } from "../domain/metrics.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import { defaultScreenSettings, type ScreenSettings } from "../domain/screens/shared.ts";
-import type { AppState, Benchmark, DailyReviewEntry } from "../domain/types.ts";
+import type { AppState, Benchmark, DailyReviewEntry, DailyReviewTableSettings } from "../domain/types.ts";
+import { normalizeDailyReviewTableSettings } from "../services/storage.ts";
 import { defaultPreferences, trackedId, type AppPreferences, type CatalogEntry, type DayEntry, type FailedImport, type FolderAccess, type MoodKey, type RestoreReport, type TodayPlanItem, type TrackedBenchmark, type TrackerSnapshot } from "./trackerData.ts";
 
 /** localStorage key the classic app reads and writes. */
@@ -31,21 +32,12 @@ export interface TrackedRef {
   difficulty: string;
 }
 
-export const emptyAppStore: AppStore = {
-  plan: [],
-  aliases: {},
-  settings: { ...defaultScreenSettings },
-  preferences: { ...defaultPreferences },
-  moods: {},
-  failedImports: [],
-  tracked: [],
-};
-
 const STABLE_WINDOWS: StableWindow[] = ["last10", "last20", "week"];
 const POLICIES: SuspiciousPolicy[] = ["ignore", "warn"];
 
 /** Reads the app store defensively; unknown or broken values fall back to defaults. */
-export function parseAppStore(raw: string | null): AppStore {
+/** `classicTable`: the classic app's table settings, used for the rank table until the new UI saves its own. */
+export function parseAppStore(raw: string | null, classicTable?: Partial<DailyReviewTableSettings>): AppStore {
   let source: Partial<AppStore> = {};
   try {
     source = raw ? (JSON.parse(raw) as Partial<AppStore>) : {};
@@ -70,6 +62,7 @@ export function parseAppStore(raw: string | null): AppStore {
       shortNames: typeof preferences.shortNames === "boolean" ? preferences.shortNames : defaultPreferences.shortNames,
       showInRank: typeof preferences.showInRank === "boolean" ? preferences.showInRank : defaultPreferences.showInRank,
       theme: "light",
+      rankSheet: normalizeDailyReviewTableSettings(preferences.rankSheet ?? classicTable),
     },
     moods: source.moods && typeof source.moods === "object" ? { ...source.moods } : {},
     tracked: Array.isArray(source.tracked)

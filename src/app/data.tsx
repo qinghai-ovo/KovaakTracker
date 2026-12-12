@@ -50,6 +50,75 @@ export function useScreenInput(snapshot: TrackerSnapshot): ScreenInput {
   return useMemo(() => screenInputFor(snapshot, snapshot.benchmark.scenarios, snapshot.benchmark.rankColors), [snapshot]);
 }
 
+export interface BenchmarkSource {
+  id: string;
+  benchmark: string;
+  difficulty: string;
+  input: ScreenInput;
+  styles: RankStyle[];
+}
+
+/**
+ * Every followed benchmark whose thresholds are synced, in the user's order. Falls back to the active benchmark when
+ * none is synced yet, so the screens always have something to show.
+ */
+export function useBenchmarkSources(snapshot: TrackerSnapshot): BenchmarkSource[] {
+  return useMemo(() => {
+    const synced = snapshot.tracked.filter((entry) => entry.scenarios.length);
+    if (synced.length) {
+      return synced.map((entry) => ({
+        id: entry.id,
+        benchmark: entry.benchmark,
+        difficulty: entry.difficulty,
+        input: screenInputFor(snapshot, entry.scenarios, entry.rankColors),
+        styles: rankStyles(entry.rankColors),
+      }));
+    }
+    const { benchmark } = snapshot;
+    return [
+      {
+        id: "active",
+        benchmark: benchmark.name,
+        difficulty: benchmark.difficulty,
+        input: screenInputFor(snapshot, benchmark.scenarios, benchmark.rankColors),
+        styles: rankStyles(benchmark.rankColors),
+      },
+    ];
+  }, [snapshot]);
+}
+
+/** "all" or one benchmark id; an id that is no longer followed falls back to all. */
+export function filterSources(sources: BenchmarkSource[], filter: string): BenchmarkSource[] {
+  if (filter === "all") return sources;
+  const picked = sources.filter((source) => source.id === filter);
+  return picked.length ? picked : sources;
+}
+
+/**
+ * One screen input over several benchmarks, for screens that only need runs and per-scenario thresholds (the Journal).
+ * A scenario followed in two benchmarks keeps the first one's thresholds.
+ */
+export function combinedInput(snapshot: TrackerSnapshot, sources: BenchmarkSource[]): ScreenInput {
+  if (sources.length === 1) return sources[0].input;
+  const scenarios: BenchmarkScenario[] = [];
+  const seen = new Set<string>();
+  sources.forEach((source) =>
+    source.input.scenarios.forEach((scenario) => {
+      if (seen.has(scenario.name)) return;
+      seen.add(scenario.name);
+      scenarios.push(scenario);
+    }),
+  );
+  return screenInputFor(snapshot, scenarios, sources[0].input.rankColors);
+}
+
+/** Rank colours for a scenario name: those of the first benchmark that has it. */
+export function stylesByScenario(sources: BenchmarkSource[]): Map<string, RankStyle[]> {
+  const map = new Map<string, RankStyle[]>();
+  sources.forEach((source) => source.input.scenarios.forEach((scenario) => map.has(scenario.name) || map.set(scenario.name, source.styles)));
+  return map;
+}
+
 export function useRankStyles(snapshot: TrackerSnapshot): RankStyle[] {
   return useMemo(() => rankStyles(snapshot.benchmark.rankColors), [snapshot.benchmark.rankColors]);
 }
@@ -64,7 +133,6 @@ export interface TrackedSummary {
   styles: RankStyle[];
 }
 
-/** Overall rank of every followed benchmark, for the sidebar list. */
 export function useTrackedSummaries(snapshot: TrackerSnapshot, activeOverall: RankView): Map<string, TrackedSummary> {
   return useMemo(() => {
     const summaries = new Map<string, TrackedSummary>();

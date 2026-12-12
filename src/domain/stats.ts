@@ -14,6 +14,16 @@ export function median(values: Array<number | null | undefined>): number | null 
   return (valid[middle - 1] + valid[middle]) / 2;
 }
 
+/** Quantile (0..1) with linear interpolation between neighbouring values, as spreadsheets compute it. */
+export function quantile(values: Array<number | null | undefined>, q: number): number | null {
+  const valid = values.filter((value): value is number => Number.isFinite(value)).sort((a, b) => a - b);
+  if (!valid.length) return null;
+  const position = (valid.length - 1) * Math.max(0, Math.min(1, q));
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  return valid[lower] + (valid[upper] - valid[lower]) * (position - lower);
+}
+
 export function daysBetween(date: Date, now: Date): number {
   return (now.getTime() - date.getTime()) / 86_400_000;
 }

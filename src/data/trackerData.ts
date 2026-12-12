@@ -1,3 +1,5 @@
+import { defaultDailyReviewTableSettings } from "../services/storage.ts";
+import type { DailyReviewTableSettings } from "../domain/types.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import type { ScreenSettings } from "../domain/screens/shared.ts";
 import type { BenchmarkScenario, RecordExclusion, ScoreRecord, SetupProfile } from "../domain/types.ts";
@@ -15,7 +17,6 @@ export interface BenchmarkInfo {
   syncedAt: string | null;
 }
 
-/** One benchmark difficulty the player follows; shown in the sidebar in the player's order. */
 export interface TrackedBenchmark {
   id: string;
   benchmark: string;
@@ -46,6 +47,7 @@ export interface AppPreferences {
   /** Show "in-rank x%" next to rank names. */
   showInRank: boolean;
   theme: "light" | "dark" | "system";
+  rankSheet: DailyReviewTableSettings;
 }
 
 export const defaultPreferences: AppPreferences = {
@@ -53,6 +55,7 @@ export const defaultPreferences: AppPreferences = {
   notifyAfterRun: true,
   shortNames: false,
   showInRank: true,
+  rankSheet: defaultDailyReviewTableSettings,
   theme: "light",
 };
 

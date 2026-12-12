@@ -4,7 +4,7 @@ import type { DailyReviewTableSettings } from "../../../domain/types.ts";
 import { Button } from "../../ui/Button.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { EmptyState } from "../../ui/EmptyState.tsx";
-import { exportElementAsPng } from "../../utils/exportElementAsPng.ts";
+import { exportElementAsPng } from "../../../ui/exportPng.ts";
 import { DailyReviewRow } from "./DailyReviewRow.tsx";
 import type { DailyReviewRowModel } from "./dailyReviewTypes.ts";
 

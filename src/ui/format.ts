@@ -14,6 +14,19 @@ export function fmtSignedPercent(value: number): string {
   return `${rounded > 0 ? "+" : "−"}${Math.abs(rounded).toFixed(1)}%`;
 }
 
+/** Rounded signed difference: "+15", "−14", "±0" (true minus sign). */
+export function fmtDelta(value: number): string {
+  const rounded = Math.round(value);
+  if (rounded === 0) return "±0";
+  return `${rounded > 0 ? "+" : "−"}${Math.abs(rounded)}`;
+}
+
+/** Local "11月1日" of a timestamp. */
+export function fmtCnDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
 export function deltaColor(value: number | null): string {
   if (value === null) return "var(--faint)";
   if (value >= 0.05) return "var(--positive)";
@@ -57,6 +70,11 @@ export function fmtDateTime(value: string): string {
 /** "VT Smoothbot Arm Easy" → "Smoothbot Arm" (only when the user turned on short names). */
 export function shortScenarioName(name: string): string {
   return name.replace(/^VT\s+/i, "").replace(/\s+(Easier|Easy|Medium|Hard|Harder)$/i, "").trim() || name;
+}
+
+/** "Viscose Benchmarks S2" → "Viscose S2", to fit buttons and cards; keep the full name in a tooltip. */
+export function shortBenchmarkName(name: string): string {
+  return name.replace(/\s+Benchmarks?\b/i, "").trim() || name;
 }
 
 /** Short label of where the data comes from, shown next to import status. */
