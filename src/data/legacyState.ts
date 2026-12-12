@@ -32,16 +32,6 @@ export interface TrackedRef {
   difficulty: string;
 }
 
-export const emptyAppStore: AppStore = {
-  plan: [],
-  aliases: {},
-  settings: { ...defaultScreenSettings },
-  preferences: { ...defaultPreferences },
-  moods: {},
-  failedImports: [],
-  tracked: [],
-};
-
 const STABLE_WINDOWS: StableWindow[] = ["last10", "last20", "week"];
 const POLICIES: SuspiciousPolicy[] = ["ignore", "warn"];
 
