@@ -16,14 +16,12 @@ function sessionMinutes(view: TodayView): number {
   return trainingMinutes(view.feed.map((run) => run.date));
 }
 
-/** Points still to go, rounded up so "还差 0" never shows while something is left. */
 const togo = (value: number) => fmtScore(Math.max(0, Math.ceil(value - 1e-9)));
 
 export function TodayScreen({ initialScenario }: { initialScenario: string | null }) {
   const data = useTrackerData();
   const snapshot = useSnapshot();
   const sources = useBenchmarkSources(snapshot);
-  // Every followed benchmark by default; the buttons narrow it to one.
   const [filter, setFilter] = useState("all");
   const allView = useMemo(() => todayAcross(sources.map(({ id, input }) => ({ id, input }))), [sources]);
   const view = useMemo(() => {
@@ -40,7 +38,6 @@ export function TodayScreen({ initialScenario }: { initialScenario: string | nul
   const [selected, setSelected] = useState<string | null>(initialScenario);
   const [toast, setToast] = useState<{ scenario: string; score: number; id: number } | null>(null);
 
-  // `selected` is a scenario key (benchmark|name), or a bare name from a link or an import event.
   const current =
     view.scenarios.find((scenario) => selected && scenarioKey(scenario) === selected) ??
     view.scenarios.find((scenario) => selected && sameScenario(scenario.name, selected)) ??
@@ -57,7 +54,6 @@ export function TodayScreen({ initialScenario }: { initialScenario: string | nul
       data.onEvent((event) => {
         const record = event.records[0];
         if (!record) return;
-        // Follow the game: show the scenario that was just played, under whichever followed benchmark has it.
         setSelected(record.scenario);
         setToast({ scenario: record.scenario, score: record.score, id: Date.now() });
       }),
@@ -137,15 +133,12 @@ function HeadStat({ value, label }: { value: number; label: string }) {
   );
 }
 
-// ---- Small parts ------------------------------------------------------------
-
 type GlyphKey = "usual" | "best" | "pb";
 
 function Glyph({ kind }: { kind: GlyphKey }) {
   return <span className={`ks-glyph ks-glyph--${kind}`} aria-hidden="true" />;
 }
 
-/** "比平时 +15 ↑". Coloured only outside the normal range; inside it reads as normal variation. */
 function Delta({ value, side, ctx, neutral = false }: { value: number | null; side?: BandSide | null; ctx?: string; neutral?: boolean }) {
   if (value === null) return null;
   const tone = neutral || !side || side === "in" ? "is-even" : side === "above" ? "is-up" : "is-down";
@@ -161,15 +154,10 @@ function Delta({ value, side, ctx, neutral = false }: { value: number | null; si
 
 const SIDE_TEXT: Record<BandSide, string> = { above: "高于正常区间", in: "正常波动", below: "低于正常区间" };
 
-// ---- Scenario tabs ------------------------------------------------------------
-
-/** Tabs on top of the hero: today's scenarios, most recent first; the selected tab joins the card it controls. */
 interface ScenarioTabsProps {
   view: TodayView;
   current: TodayScenarioView;
-  /** Called with the scenario key (benchmark|name). */
   onPick: (key: string) => void;
-  /** "Viscose S2 · Easier" when several benchmarks are shown, else null. */
   benchLabel: (benchmarkId: string | undefined) => string | null;
 }
 
@@ -178,7 +166,6 @@ function ScenarioTabs({ view, current, onPick, benchLabel }: ScenarioTabsProps) 
   const tabs = view.played.some((scenario) => scenarioKey(scenario) === currentKey) ? view.played : [current, ...view.played];
   const tabKeys = new Set(tabs.map(scenarioKey));
   const others = view.scenarios.filter((scenario) => !tabKeys.has(scenarioKey(scenario)));
-  // The "other scenarios" menu, grouped by benchmark when several are shown.
   const groups = new Map<string, TodayScenarioView[]>();
   others.forEach((scenario) => {
     const label = benchLabel(scenario.benchmarkId) ?? "";
@@ -256,9 +243,6 @@ function TabStatus({ scenario }: { scenario: TodayScenarioView }) {
   return <span>{scenario.countedRuns} 局{scenario.averageSide === "in" ? " · 正常" : ""}</span>;
 }
 
-// ---- Hero ---------------------------------------------------------------------
-
-/** I am here → how far to the next rank → am I improving → how today went. */
 function ScoreHero({ scenario, styles, bench }: { scenario: TodayScenarioView; styles: RankStyle[]; bench: string | null }) {
   return (
     <section className="card ks-hero" aria-label={`${scenario.name}：水平与目标`}>
@@ -283,7 +267,6 @@ function ScoreHero({ scenario, styles, bench }: { scenario: TodayScenarioView; s
   );
 }
 
-/** The rank (by PB) and whether the usual level has caught up with it. */
 function RankStatus({ scenario, styles }: { scenario: TodayScenarioView; styles: RankStyle[] }) {
   const { rankSettled, baseRank, nextRank, usual, personalBest, rank } = scenario;
   const style = rankStyleAt(styles, rank.index);
@@ -331,7 +314,6 @@ function RankStatus({ scenario, styles }: { scenario: TodayScenarioView; styles:
   );
 }
 
-/** "Where am I": the usual level as the big number, with its normal range. */
 function LevelSummary({ scenario }: { scenario: TodayScenarioView }) {
   const { usual, usualBand, usualWindow } = scenario;
   return (
@@ -359,8 +341,6 @@ function LevelSummary({ scenario }: { scenario: TodayScenarioView }) {
     </div>
   );
 }
-
-// ---- Goal lane and gap panel --------------------------------------------------
 
 function GoalSection({ scenario, styles }: { scenario: TodayScenarioView; styles: RankStyle[] }) {
   const keys: Array<[GlyphKey, string, boolean]> = [
@@ -395,7 +375,6 @@ function GoalSection({ scenario, styles }: { scenario: TodayScenarioView; styles
   );
 }
 
-/** Positions only; marks closer than a few pixels merge (see goalLane.ts). Hover or focus shows the scores. */
 function GoalLane({ scenario, styles }: { scenario: TodayScenarioView; styles: RankStyle[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -474,7 +453,6 @@ function GoalLane({ scenario, styles }: { scenario: TodayScenarioView; styles: R
   );
 }
 
-/** How far to the next rank, for the PB (one run over the line) and for the usual level, plus the near goal. */
 function GapPanel({ scenario, styles }: { scenario: TodayScenarioView; styles: RankStyle[] }) {
   const { nextRank, baseRank, subGoal, usual, personalBest } = scenario;
   const sub =
@@ -521,9 +499,6 @@ function GapPanel({ scenario, styles }: { scenario: TodayScenarioView; styles: R
   );
 }
 
-// ---- Progress -----------------------------------------------------------------
-
-/** "Am I improving": the usual level week by week (never single runs). */
 function ProgressTrend({ scenario }: { scenario: TodayScenarioView }) {
   const { weeklyUsual, weeklyBest, trend4w, etaWeeks, subGoal } = scenario;
   const known = weeklyUsual.flatMap((value, index) => (value === null ? [] : [{ index, value }]));
@@ -612,9 +587,6 @@ function ProgressTrend({ scenario }: { scenario: TodayScenarioView }) {
   );
 }
 
-// ---- Today's three scores -----------------------------------------------------
-
-/** 最近一局 → 今日最佳 → 个人最佳, fixed order, no marks, each against the usual level. */
 function ScoreRefs({ scenario }: { scenario: TodayScenarioView }) {
   const { latest, todayBest, personalBest, usual } = scenario;
   const lastRun = scenario.runs.filter((run) => run.counts).at(-1);
@@ -686,8 +658,6 @@ function ScoreRefs({ scenario }: { scenario: TodayScenarioView }) {
   );
 }
 
-// ---- Runs chart ---------------------------------------------------------------
-
 interface ChartLine {
   value: number;
   kind: "pb" | "avg" | "usual";
@@ -741,7 +711,6 @@ function RunsCard({ scenario, styles, onToggle }: { scenario: TodayScenarioView;
       ),
     });
 
-  // Zoom to today's runs and the reference lines; a far rank line would squash everything into the bottom.
   const values = [...counted, ...lines.map((line) => line.value), ...(usualBand ?? [])];
   const top = Math.max(...values, 1);
   const bottom = Math.min(...values, top);
@@ -830,8 +799,6 @@ function RunsCard({ scenario, styles, onToggle }: { scenario: TodayScenarioView;
   );
 }
 
-// ---- Side column --------------------------------------------------------------
-
 function SuggestionCard({ scenario, styles, bench, onPick }: { scenario: TodayScenarioView; styles: RankStyle[]; bench: string | null; onPick: () => void }) {
   const style = rankStyleAt(styles, scenario.rank.index);
   return (
@@ -855,7 +822,6 @@ function SuggestionCard({ scenario, styles, bench, onPick }: { scenario: TodaySc
   );
 }
 
-/** Every run today, newest first; tags use the same normal-range wording as the hero. */
 function FeedCard({ view, stylesFor, onSimulate }: { view: TodayView; stylesFor: (benchmarkId: string | undefined) => RankStyle[]; onSimulate?: () => void }) {
   const tag = (run: TodayRunView): { text: string; className: string } => {
     if (!run.counts) return { text: run.suspicious ? "可疑" : "忽略", className: "feed-row__tag is-off" };
@@ -901,7 +867,6 @@ function FeedCard({ view, stylesFor, onSimulate }: { view: TodayView; stylesFor:
   );
 }
 
-/** After an automatic import: the score first, then one verdict with the same rules as the hero. */
 function RunToast({ toast, view }: { toast: { scenario: string; score: number }; view: TodayView }) {
   const scenario = view.scenarios.find((item) => sameScenario(item.name, toast.scenario));
   const run = scenario?.runs.filter((item) => item.score === toast.score).at(-1);

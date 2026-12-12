@@ -50,7 +50,6 @@ export function useScreenInput(snapshot: TrackerSnapshot): ScreenInput {
   return useMemo(() => screenInputFor(snapshot, snapshot.benchmark.scenarios, snapshot.benchmark.rankColors), [snapshot]);
 }
 
-/** One followed benchmark as the Today and Journal screens see it: its own scenarios, ranks and colours. */
 export interface BenchmarkSource {
   id: string;
   benchmark: string;
@@ -134,7 +133,6 @@ export interface TrackedSummary {
   styles: RankStyle[];
 }
 
-/** Overall rank of every followed benchmark, for the cards on the overview. */
 export function useTrackedSummaries(snapshot: TrackerSnapshot, activeOverall: RankView): Map<string, TrackedSummary> {
   return useMemo(() => {
     const summaries = new Map<string, TrackedSummary>();

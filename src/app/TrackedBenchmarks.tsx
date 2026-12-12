@@ -16,8 +16,7 @@ function moveItem<T>(items: T[], from: number, to: number): T[] {
 
 /** Pointer travel before a press turns into a drag, so a plain click still selects. */
 const DRAG_THRESHOLD = 5;
-/** Distance from the row's left or right edge where dragging scrolls the row. */
-const EDGE = 48;
+const AUTO_SCROLL_EDGE_PX = 48;
 /** Fastest auto-scroll, in pixels per 16 ms step. */
 const MAX_SPEED = 14;
 
@@ -28,15 +27,12 @@ interface Drag {
   startScroll: number;
   x: number;
   active: boolean;
-  /** How far the card may move left or right and stay inside the row (so it never widens the row). */
   minOffset: number;
   maxOffset: number;
 }
 
-/** Insertion index (the card is dropped before it) for a pointer at clientX. */
 function dropIndexAt(list: HTMLElement, clientX: number): number {
   const items = [...list.querySelectorAll<HTMLElement>(":scope > .bench-card")];
-  // The dragged card follows the pointer, so only the others mark the gaps.
   const index = items.findIndex((item) => {
     if (item.classList.contains("is-dragging")) return false;
     const rect = item.getBoundingClientRect();
@@ -45,17 +41,12 @@ function dropIndexAt(list: HTMLElement, clientX: number): number {
   return index < 0 ? items.length : index;
 }
 
-/**
- * Every followed benchmark as a card on the overview, with its overall rank. Click one to show it below; drag it (or
- * press Alt+← / Alt+→ on a focused card) to change the order. Dragging uses pointer events rather than HTML5 drag and
- * drop, which the desktop webview reserves for dropping files; holding a card near either end of the row scrolls it.
- */
+/** Dragging uses pointer events rather than HTML5 drag and drop, which the desktop webview reserves for dropping files. */
 export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: TrackerSnapshot; activeOverall: RankView }) {
   const data = useTrackerData();
   const summaries = useTrackedSummaries(snapshot, activeOverall);
   const listRef = useRef<HTMLUListElement>(null);
   const dragRef = useRef<Drag | null>(null);
-  /** Set right after a drag so the click that ends it does not also select the card. */
   const swallowClick = useRef(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -72,7 +63,6 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
     setDrag(next);
   };
 
-  // While dragging near an end, keep scrolling the row and moving the drop point with it.
   useEffect(() => {
     if (!drag?.active) return;
     const tick = () => {
@@ -80,7 +70,7 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
       const current = dragRef.current;
       if (list && current?.active) {
         const rect = list.getBoundingClientRect();
-        const over = current.x < rect.left + EDGE ? current.x - (rect.left + EDGE) : current.x > rect.right - EDGE ? current.x - (rect.right - EDGE) : 0;
+        const over = current.x < rect.left + AUTO_SCROLL_EDGE_PX ? current.x - (rect.left + AUTO_SCROLL_EDGE_PX) : current.x > rect.right - AUTO_SCROLL_EDGE_PX ? current.x - (rect.right - AUTO_SCROLL_EDGE_PX) : 0;
         if (over !== 0) {
           const before = list.scrollLeft;
           list.scrollLeft += Math.max(-MAX_SPEED, Math.min(MAX_SPEED, over / 2));
@@ -153,7 +143,6 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
     const target = event.key === "ArrowLeft" ? index - 1 : index + 2;
     if (target < 0 || target > tracked.length) return;
     commit(index, target);
-    // Keep focus on the moved card after the row re-renders.
     const id = ids[index];
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tracked-id="${CSS.escape(id)}"]`)?.focus());
   };
@@ -200,7 +189,6 @@ interface TrackedItemProps {
   entry: TrackedBenchmark;
   summary: TrackedSummary | undefined;
   dragging: boolean;
-  /** Horizontal offset of the dragged card from where it was picked up. */
   offset: number;
   dropBefore: boolean;
   dropAfter: boolean;

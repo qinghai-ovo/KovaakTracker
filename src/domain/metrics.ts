@@ -80,7 +80,6 @@ export function stableLevel(runs: Run[], window: StableWindow, context: MetricsC
   return average(stableWindowRuns(runs, window, context).map((run) => run.score));
 }
 
-/** Fewest runs a normal range is computed from; with fewer the quartiles say little. */
 export const NORMAL_BAND_MIN_RUNS = 5;
 
 /** The normal range of the stable window: its 25th and 75th percentile, null with fewer than NORMAL_BAND_MIN_RUNS runs. */
@@ -92,7 +91,6 @@ export function normalBand(runs: Run[], window: StableWindow, context: MetricsCo
   return low === null || high === null ? null : [low, high];
 }
 
-/** Last moment of each of the last `weeks` training weeks (the current one capped at `now`), oldest first. */
 function weekEnds(weeks: number, { now, dayStartHour = DEFAULT_DAY_START_HOUR }: MetricsContext): Date[] {
   const ranges = [trainingWeekRange(now, dayStartHour)];
   while (ranges.length < weeks) ranges.unshift(previousTrainingWeek(ranges[0]));

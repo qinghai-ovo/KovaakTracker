@@ -1,16 +1,13 @@
-/* Today screen. Follows the design system "KovaakTracker 设计系统": level → next rank → progress → today. */
 .today-headstats { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
 .today-grid { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .today-grid__main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .today-grid__side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 
-/* ---- Score marks: only three roles get a shape ------------------------ */
 .ks-glyph { display: inline-block; flex: none; vertical-align: -1px; }
 .ks-glyph--usual { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--role-usual); }
 .ks-glyph--best { width: 10px; height: 10px; border-radius: 50%; background: var(--role-today-best); }
 .ks-glyph--pb { width: 14px; height: 14px; background: var(--role-pb-mark); clip-path: polygon(50% 0, 61.8% 35.4%, 100% 38.2%, 69% 61.8%, 80.9% 100%, 50% 76.4%, 19.1% 100%, 31% 61.8%, 0 38.2%, 38.2% 35.4%); }
 
-/* ---- Score delta: sign + number (+ arrow outside the normal range) ---- */
 .ks-delta { display: inline-flex; align-items: baseline; gap: 3px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .ks-delta__arrow { font-family: var(--font-ui); font-size: 11px; }
 .ks-delta__ctx { font-family: var(--font-ui); font-weight: 500; color: var(--muted); }
@@ -18,7 +15,6 @@
 .ks-delta.is-down { color: var(--negative); }
 .ks-delta.is-even { color: var(--muted); }
 
-/* ---- Scenario tabs on top of the hero --------------------------------- */
 .ks-scen-wrap { display: flex; flex-direction: column; min-width: 0; }
 .ks-scen { display: flex; align-items: flex-end; gap: 4px; padding: 0 18px; overflow-x: auto; scrollbar-width: thin; }
 .ks-scen__tab { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: 220px; padding: 10px 14px 12px; border-radius: var(--radius-panel) var(--radius-panel) 0 0; color: var(--text-2); }
@@ -34,12 +30,10 @@
 .ks-scen__more { flex: none; align-self: center; margin-left: 6px; }
 .ks-scen__more .select { min-height: 32px; padding: 4px 10px; font-size: 13px; color: var(--muted); border-style: dashed; width: auto; max-width: 200px; }
 
-/* ---- Hero --------------------------------------------------------------- */
 .ks-hero { padding: 28px 30px 26px; gap: 26px; }
 .ks-hero__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .ks-hero__title { font-family: var(--font-display); font-weight: 600; font-size: 24px; letter-spacing: -0.01em; line-height: 1.15; }
 
-/* Rank status: the rank by PB, and whether the usual level has caught up with it. */
 .ks-rankstat { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; text-align: right; max-width: 320px; }
 .ks-rankstat__name { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.1; }
 .ks-rankstat__tag { font-family: var(--font-ui); font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 11px; white-space: nowrap; }
@@ -48,7 +42,6 @@
 .ks-rankstat__tag--none { background: var(--surface-muted); color: var(--muted); }
 .ks-rankstat__why { font-size: 12px; line-height: 1.45; color: var(--muted); }
 
-/* Level summary: the usual level as the big number, with its normal range. */
 .ks-level { display: flex; flex-direction: column; gap: 8px; }
 .ks-level__label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .ks-level__label .muted { font-weight: 400; }
@@ -58,7 +51,6 @@
 .ks-level__band { display: flex; flex-direction: column; gap: 3px; padding-bottom: 8px; font-size: 12px; color: var(--muted); }
 .ks-level__band b { font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--text-2); }
 
-/* Goal lane: where you stand between this rank and the next — positions only, numbers in the tiles. */
 .ks-goal { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px 24px; }
 .ks-goal__lane { flex: 3 1 420px; min-width: 280px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .ks-lane { position: relative; height: 66px; margin: 0 10px; }
@@ -84,7 +76,6 @@
 .ks-lane-key > span { display: inline-flex; align-items: center; gap: 6px; }
 .ks-lane-key .is-band { width: 18px; height: 10px; border-radius: 5px; background: var(--level-band); }
 
-/* Gap panel beside the lane. */
 .ks-gap { flex: 1 1 230px; display: flex; flex-direction: column; justify-content: center; gap: 9px; padding: 12px 16px; border-radius: var(--radius-panel); border: 1px solid var(--line-strong); }
 .ks-gap__to { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .ks-gap__to b { font-family: var(--font-display); font-size: 17px; font-weight: 600; }
@@ -95,7 +86,6 @@
 .ks-gap__sub i { flex: none; width: 0; height: 14px; border-left: 2px dashed var(--text-2); }
 .ks-gap__sub b { font-family: var(--font-mono); font-weight: 600; color: var(--text); }
 
-/* Progress trend: the usual level over the weeks. */
 .ks-trend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 14px 18px; border-radius: var(--radius-panel); background: var(--surface-muted); }
 .ks-trend__facts { display: flex; flex-direction: column; gap: 4px; min-width: 180px; }
 .ks-trend__head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
@@ -113,7 +103,6 @@
 .ks-trend__goal-label { font-family: var(--font-mono); font-size: 10px; fill: var(--text-2); }
 .ks-trend__axis { font-family: var(--font-mono); font-size: 10px; fill: var(--muted); }
 
-/* Today's three scores, each against the usual level. */
 .ks-refs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .ks-ref { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px 13px; border-radius: var(--radius-panel); background: var(--surface-muted); }
 .ks-ref__label { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
@@ -143,7 +132,6 @@
   .ks-ref__foot { flex-basis: 100%; }
 }
 
-/* ---- Runs chart --------------------------------------------------------- */
 .runs-chart { position: relative; height: 210px; display: flex; gap: 8px; padding: 0 78px 0 4px; border-bottom: 1px solid var(--line-strong); }
 .runs-chart__band { position: absolute; left: 0; right: 0; background: var(--level-band); border-radius: 4px; }
 .runs-chart__line { position: absolute; left: 0; right: 0; border-top: 2px solid; }
@@ -164,7 +152,6 @@
 .runs-chart__label.is-latest b { font-weight: 700; }
 .empty-box { min-height: 150px; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 14px; }
 
-/* ---- Side column -------------------------------------------------------- */
 .plan-simulate { margin-top: 8px; min-height: 48px; border-radius: 12px; border: 1px dashed rgba(14, 116, 144, 0.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
 .plan-simulate:hover { background: var(--accent-soft); }
 .suggestion-card { background: var(--accent-tint); border: 1px solid rgba(14, 116, 144, 0.18); padding: 20px 22px; gap: 10px; }
@@ -175,7 +162,6 @@
 .feed-row__tag.is-pb { background: var(--role-pb); color: var(--on-accent); font-weight: 600; }
 .feed-row__tag.is-off { background: rgba(91, 101, 119, 0.16); color: var(--text-2); }
 
-/* ---- Run toast ---------------------------------------------------------- */
 .ks-toast { position: fixed; right: 34px; bottom: 30px; z-index: 10; display: flex; align-items: center; gap: 14px; max-width: 460px; padding: 12px 18px 12px 16px; border-radius: var(--radius-panel); background: var(--text); color: var(--bg); box-shadow: 0 18px 40px rgba(15, 22, 38, 0.16); font-size: 13px; animation: toastin 0.25s ease-out; }
 .ks-toast__score { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 600; line-height: 1; }
 .ks-toast__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

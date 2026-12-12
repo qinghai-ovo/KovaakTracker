@@ -1,8 +1,3 @@
-/**
- * Layout of the goal lane: where the usual level (○), today's best (●) and the personal best (★) sit between the current
- * rank line and the next. Positions only — the numbers live next to the lane, so nothing on it can collide.
- */
-
 export type LaneMarkKey = "usual" | "best" | "pb";
 
 export interface LaneRankLine {
@@ -39,7 +34,6 @@ export interface LaneLayout {
   clusters: Array<{ x: number; marks: LaneMark[] }>;
 }
 
-/** Marks closer than this (px) merge into one cluster. */
 export const MERGE_PX = 14;
 const EDGE_PX = 12;
 const MARK_NAMES: Record<LaneMarkKey, string> = { usual: "平时", best: "今日最佳", pb: "PB" };
@@ -55,7 +49,6 @@ export function laneLayout(input: LaneInput, width: number): LaneLayout | null {
   const max = Math.max(...values);
   const spread = Math.max(max - min, 20);
   const { base, next } = input;
-  // Show the current rank line when it is close below the scores.
   if (base && base.score < min && min - base.score <= spread * 0.6) min = base.score;
   const lo = min - spread * 0.12;
   const far = next !== null && next.score - max > spread * 2.5;
@@ -69,7 +62,6 @@ export function laneLayout(input: LaneInput, width: number): LaneLayout | null {
     const hi = next.score + spread * 0.08;
     x = (value) => ((value - lo) / (hi - lo)) * width;
   } else {
-    // The goal is too far to draw to scale: the scores take the left 80%, the axis breaks, the goal sits at the end.
     const hiView = max + spread * 0.35;
     breakX = width * 0.88;
     x = (value) => (value <= hiView ? ((value - lo) / (hiView - lo)) * width * 0.8 : width - 6);

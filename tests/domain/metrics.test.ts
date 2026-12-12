@@ -76,7 +76,6 @@ test("normal band: quartiles of the stable window, none with fewer than 5 runs",
 });
 
 test("weekly stable levels and bests as they stood at the end of each week", () => {
-  // Weeks (oldest first): Oct 19-25, Oct 26-Nov 1, Nov 2-8 (current, capped at now).
   assert.deepEqual(weeklyStableLevels(runs, 3, "last10", { now }), [null, 340 / 3, (100 + 110 + 130 + 120 + 140) / 5]);
   assert.deepEqual(weeklyStableLevels(runs, 3, "week", { now }), [null, 340 / 3, 130]);
   assert.deepEqual(weeklyBests(runs, 3, { now }), [null, 130, 140], "the future 999 is ignored");

@@ -64,7 +64,6 @@ export interface TodayScenarioView {
   /** Today's average minus the usual level. */
   averageVsUsual: number | null;
 
-  // ---- Level, goal and progress (the redesigned hero) ----
   /** Normal range of the usual window: 25th and 75th percentile, null with fewer than 5 runs. */
   usualBand: [number, number] | null;
   /** Where the latest run, today's best and today's average fall against the normal range. */
@@ -81,7 +80,6 @@ export interface TodayScenarioView {
   baseRank: RankLine | null;
   /** The next rank line, with what the personal best and the usual level still need; null at the top rank. */
   nextRank: (RankLine & { pbGap: number; usualGap: number | null }) | null;
-  /** A near goal for the usual level. */
   subGoal: SubGoal | null;
   /** Usual level (measured over runs before today) and personal best at the end of each of the last 6 training weeks, oldest first. */
   weeklyUsual: Array<number | null>;
@@ -92,7 +90,6 @@ export interface TodayScenarioView {
   etaWeeks: number | null;
 }
 
-/** "above" / "below" the normal range, or "in" it (normal variation). */
 export type BandSide = "above" | "in" | "below";
 /** solid: the usual level has passed the rank line; settling: only the personal best has; none: unranked. */
 export type RankSettled = "solid" | "settling" | "none";

@@ -57,7 +57,6 @@ interface RankPaletteProps {
   ringGap?: string;
 }
 
-/** Compact strip of all ranks with the current one highlighted (overview cards, category headers). */
 export function RankPalette({ styles, currentIndex, ringGap = "var(--surface)" }: RankPaletteProps) {
   return (
     <span className="rank-palette" aria-hidden="true">
