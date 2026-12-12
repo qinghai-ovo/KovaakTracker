@@ -1,15 +1,24 @@
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { StableWindow } from "../../domain/metrics.ts";
 import { trainingWeekRange } from "../../domain/day.ts";
 import { sameScenario } from "../../domain/scenario.ts";
 import type { MapCategoryView, MapScenarioView } from "../../domain/screens/map.ts";
-import { useMapView, useRankStyles, useScreenInput, useSnapshot } from "../../app/data.tsx";
+import { useMapView, useRankStyles, useScreenInput, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { navigate, routeHref } from "../../app/router.ts";
 import { TrackedBenchmarks } from "../../app/TrackedBenchmarks.tsx";
+import { TrendChart } from "./TrendChart.tsx";
+import { RankSheet } from "./RankSheet.tsx";
+import { Segmented } from "../../ui/Controls.tsx";
+import type { DailyReviewTableSettings } from "../../domain/types.ts";
 import { LegendDot, RankLadder, RankPalette } from "../../ui/RankBars.tsx";
-import { deltaColor, fmtPercent, fmtScore, fmtShortDay, fmtSignedPercent } from "../../ui/format.ts";
+import { deltaColor, fmtPercent, fmtScore, fmtShortDay, fmtSignedPercent, shortBenchmarkName } from "../../ui/format.ts";
 import { rankStyleAt, type RankStyle } from "../../ui/rankStyle.ts";
 import "./map.css";
+
+const VIEWS: Array<{ value: "cards" | "sheet"; label: string }> = [
+  { value: "cards", label: "分类" },
+  { value: "sheet", label: "段位表" },
+];
 
 const STABLE_LABEL: Record<StableWindow, string> = { last10: "近 10 局均分", last20: "近 20 局均分", week: "本周均分" };
 
@@ -22,6 +31,9 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
   const selected = rows.find((row) => selectedName && sameScenario(row.name, selectedName)) ?? view.insights.closestRankUp ?? rows[0];
   const week = trainingWeekRange(snapshot.now, snapshot.settings.dayStartHour);
   const stableLabel = STABLE_LABEL[snapshot.settings.stableWindow];
+  const data = useTrackerData();
+  const [mode, setMode] = useState<"cards" | "sheet">("cards");
+  const saveLook = useCallback((rankSheet: DailyReviewTableSettings) => data.updatePreferences({ rankSheet }), [data]);
 
   return (
     <>
@@ -49,6 +61,14 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
 
       <TrackedBenchmarks snapshot={snapshot} activeOverall={view.overall} />
 
+      <div className="map-viewbar">
+        <Segmented label="总览视图" options={VIEWS} value={mode} onChange={setMode} />
+      </div>
+
+      {mode === "sheet" ? (
+        <RankSheet input={input} styles={styles} benchmarkLabel={`${shortBenchmarkName(snapshot.benchmark.name)} · ${snapshot.benchmark.difficulty}`} look={snapshot.preferences.rankSheet} onLookChange={saveLook} />
+      ) : (
+        <>
       <Insights view={view} styles={styles} />
 
       <div className="map-layout">
@@ -62,9 +82,12 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
             scenario={selected}
             styles={styles}
             stableLabel={stableLabel}
+            now={snapshot.now}
           />
         ) : null}
       </div>
+        </>
+      )}
     </>
   );
 }
@@ -189,9 +212,10 @@ interface ScenarioDetailProps {
   scenario: MapScenarioView;
   styles: RankStyle[];
   stableLabel: string;
+  now: Date;
 }
 
-function ScenarioDetail({ scenario, styles, stableLabel }: ScenarioDetailProps) {
+function ScenarioDetail({ scenario, styles, stableLabel, now }: ScenarioDetailProps) {
   const rankStyle = rankStyleAt(styles, scenario.rank.index);
   const stableIndex = scenario.stable === null ? -2 : scenario.thresholds.filter((threshold) => scenario.stable! >= threshold).length - 1;
   const stats: Array<[string, string, string]> = [
@@ -240,7 +264,7 @@ function ScenarioDetail({ scenario, styles, stableLabel }: ScenarioDetailProps) 
         ))}
       </div>
 
-      <Sparkline values={scenario.weeklyAverages} />
+      <TrendChart scenario={scenario} styles={styles} now={now} />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <span className="small muted" style={{ marginBottom: 6 }}>
@@ -279,39 +303,5 @@ function ScenarioDetail({ scenario, styles, stableLabel }: ScenarioDetailProps) 
         在今天页查看
       </a>
     </aside>
-  );
-}
-
-function Sparkline({ values }: { values: Array<number | null> }) {
-  const known = values.map((value, index) => ({ value, index })).filter((point): point is { value: number; index: number } => point.value !== null);
-  const last = values[values.length - 1];
-  if (known.length < 2) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <span className="small muted">最近 6 周均分</span>
-        <span className="small faint">数据不足，至少需要两周有成绩。</span>
-      </div>
-    );
-  }
-  const hi = Math.max(...known.map((point) => point.value));
-  const lo = Math.min(...known.map((point) => point.value));
-  const width = 260;
-  const points = known.map((point) => ({ x: (point.index / (values.length - 1)) * width, y: 72 - ((point.value - lo) / (hi - lo || 1)) * 64 }));
-  const end = points[points.length - 1];
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <span className="small muted">最近 6 周均分</span>
-      <div style={{ position: "relative", height: 80 }}>
-        <svg viewBox={`0 0 ${width} 80`} width="100%" height="80" aria-hidden="true" preserveAspectRatio="none" style={{ display: "block", overflow: "visible" }}>
-          <polyline points={points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        {/* The end dot is HTML so the stretched SVG does not squash it into an ellipse. */}
-        <span aria-hidden="true" style={{ position: "absolute", left: `${(end.x / width) * 100}%`, top: end.y, width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", transform: "translate(-50%, -50%)" }} />
-      </div>
-      <div className="mono faint" style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
-        <span>5 周前</span>
-        <span>本周 {fmtScore(last)}</span>
-      </div>
-    </div>
   );
 }

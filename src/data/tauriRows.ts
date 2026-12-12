@@ -109,6 +109,7 @@ export const SETTING = {
   shortNames: "appearance.shortNames",
   showInRank: "appearance.showInRank",
   theme: "appearance.theme",
+  rankSheet: "appearance.rankSheet",
 } as const;
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -252,6 +253,7 @@ export function settingRows(settings: ScreenSettings, preferences: AppPreference
     [SETTING.shortNames]: preferences.shortNames,
     [SETTING.showInRank]: preferences.showInRank,
     [SETTING.theme]: preferences.theme,
+    [SETTING.rankSheet]: preferences.rankSheet,
   };
 }
 
@@ -313,6 +315,7 @@ export function stateFromData(data: AppData): LoadedState {
         shortNames: settings[SETTING.shortNames],
         showInRank: settings[SETTING.showInRank],
         theme: settings[SETTING.theme],
+        rankSheet: settings[SETTING.rankSheet],
       },
       moods,
       tracked: data.tracked.map(({ benchmark, difficulty }) => ({ benchmark, difficulty })),
@@ -361,7 +364,7 @@ export function restoreReport(restore: Restore, data: AppData, fileName: string,
 export function restoreFromBackup(parsed: Partial<AppState> & { newUi?: unknown }, now: number, currentBenchmarks: Benchmark[]): Restore {
   const hasBenchmarks = Array.isArray(parsed.benchmarks) && parsed.benchmarks.length > 0;
   const state = normalizeState({ ...parsed, ...(hasBenchmarks ? {} : { benchmarks: currentBenchmarks }), csvRecords: [], manualRecords: [] }, []);
-  const store = parseAppStore(parsed.newUi ? JSON.stringify(parsed.newUi) : null);
+  const store = parseAppStore(parsed.newUi ? JSON.stringify(parsed.newUi) : null, state.dailyReviewTableSettings);
   const list = (value: unknown) => (Array.isArray(value) ? (value as ScoreRecord[]) : []);
   // Two manual runs added in the same millisecond could share an id; the second gets a suffix so
   // both are kept (the database stores one run per identity).

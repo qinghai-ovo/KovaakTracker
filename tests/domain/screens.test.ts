@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bandSide, scenarioKey, subGoalFor, suggestNextScenario, todayAcross, todayScreen } from "../../src/domain/screens/today.ts";
-import { mapScreen } from "../../src/domain/screens/map.ts";
+import { mapScreen, scoreTrend } from "../../src/domain/screens/map.ts";
+import { rankSheet } from "../../src/domain/screens/rankSheet.ts";
 import { NOW, mapFixture, rankColors, recordsLookup, todayFixture } from "../../src/data/fixtures/designSample.ts";
 
 const close = (actual: number | null, expected: number, message?: string) =>
@@ -87,7 +88,6 @@ test("today: a run at 02:30 still belongs to the previous training day", () => {
 test("today: level, normal range, rank status and the gap to the next rank", () => {
   const view = buildToday();
   const pasu = view.scenarios.find((s) => s.name === "Pasu Reading")!;
-  // History 840 860 850 870 855 865 880 845 862 858: usual 858.5, quartiles 851.25 and 864.25.
   close(pasu.usual, 858.5);
   assert.deepEqual(pasu.usualBand, [851.25, 864.25]);
   assert.equal(pasu.latest, 870);
@@ -108,7 +108,6 @@ test("today: level, normal range, rank status and the gap to the next rank", () 
 
 test("today: four-week trend of the usual level and the time to the sub-goal", () => {
   const scenarios = [{ name: "Trend", category: "C", subcategory: "S", rankMaxes: [100, 200, 300] }];
-  // Ten runs on the Wednesday of each of the last five weeks and on Monday of this week: 100, 110, ... 150.
   const days = [new Date(2026, 8, 30), new Date(2026, 9, 7), new Date(2026, 9, 14), new Date(2026, 9, 21), new Date(2026, 9, 28), new Date(2026, 10, 2)];
   const pad = (value: number) => String(value).padStart(2, "0");
   const records = days.flatMap((day, week) =>
@@ -152,7 +151,6 @@ test("today across benchmarks: each keeps its own ranks, a shared scenario shows
   const { scenarios, records } = todayFixture();
   const lookup = recordsLookup(records);
   const input = (list: typeof scenarios) => ({ scenarios: list, rankColors, recordsForScenario: lookup, exclusions: {}, now: NOW });
-  // "Pasu Reading" is followed in both benchmarks.
   const first = scenarios.slice(0, 4);
   const second = scenarios.slice(3);
   const view = todayAcross([{ id: "a", input: input(first) }, { id: "b", input: input(second) }]);
@@ -171,6 +169,49 @@ test("today across benchmarks: each keeps its own ranks, a shared scenario shows
   const onlyB = todayAcross([{ id: "b", input: input(second) }]);
   assert.deepEqual(onlyB.played.map((s) => s.name), ["Pasu Reading"]);
   assert.equal(onlyB.totals.countedRuns, 1);
+});
+
+test("rank sheet: every metric under the new UI's rules", () => {
+  const { scenarios, records } = todayFixture();
+  const input = { scenarios, rankColors, recordsForScenario: recordsLookup(records), exclusions: {}, now: NOW };
+  const row = (metric: Parameters<typeof rankSheet>[1], name = "Smoothbot Arm") => rankSheet(input, metric).rows.find((r) => r.name === name)!;
+
+  assert.equal(rankSheet(input, "pb").day, "2026-11-03", "the latest training day with a counted run");
+  assert.equal(row("pb").score, 2740);
+  close(row("dayAvg").score, (2610 + 2702 + 2740) / 3);
+  assert.equal(row("dayBest").score, 2740);
+  assert.equal(row("dayWorst").score, 2610, "the suspicious 980 does not count");
+  assert.equal(row("dayMedian").score, 2702);
+  close(row("runs10").score, 2677.2, "same as the stable level over the last 10 counted runs");
+  close(row("days1").score, (2610 + 2702 + 2740) / 3);
+  close(row("days3").score, (2640 + 2700 + (2610 + 2702 + 2740) / 3) / 3, "Nov 1, Nov 2 and today");
+  assert.equal(row("pb").dayRuns, 3);
+  close(row("pb").trend, (2610 + 2702 + 2740) / 3 - 2690, "today's average minus Oct 30's");
+
+  const pb = row("pb");
+  assert.equal(pb.rank.name, "Puffin");
+  assert.deepEqual(pb.fills.slice(0, 5).map(Math.round), [100, 100, 100, 100, 8], "full up to Puffin, 20 of 240 into the next cell");
+
+  const micro = row("dayAvg", "Micro Flick");
+  assert.deepEqual([micro.score, micro.dayRuns, micro.rank.name], [null, 0, "未定级"], "not played on the sheet's day");
+  assert.equal(row("pb", "Micro Flick").score, 990);
+});
+
+test("map: score trend ranges and the 5-run moving average", () => {
+  const runs = Array.from({ length: 40 }, (_, i) => ({ score: 100 + i, date: new Date(NOW.getTime() - (39 - i) * 86_400_000).toISOString() }));
+
+  const ten = scoreTrend(runs, "runs10", [], NOW);
+  assert.deepEqual(ten.points.map((p) => p.score), [130, 131, 132, 133, 134, 135, 136, 137, 138, 139]);
+  assert.equal(ten.movingAverage[0], 130, "the first point averages only itself");
+  assert.equal(ten.movingAverage[9], (135 + 136 + 137 + 138 + 139) / 5);
+
+  assert.equal(scoreTrend(runs, "days7", [], NOW).points.length, 8, "today and the 7 days before");
+  assert.equal(scoreTrend(runs, "days30", [], NOW).points.length, 31);
+  assert.deepEqual(scoreTrend(runs.slice(0, 3), "runs10", [], NOW).movingAverage, [], "no moving average under 4 runs");
+
+  const weekly = scoreTrend(runs, "weeks6", [null, 110, 120, null, 130, 135], NOW);
+  assert.deepEqual(weekly.points.map((p) => p.score), [null, 110, 120, null, 130, 135]);
+  assert.deepEqual(weekly.movingAverage, []);
 });
 
 test("map: scenario rows use PB rank, weekly averages and the stable marker", () => {

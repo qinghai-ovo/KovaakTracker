@@ -39,7 +39,7 @@
 .page-header__date { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.14em; color: var(--muted); }
 
 /* ---- Cards & controls -------------------------------------------------- */
-.card { position: relative; overflow: hidden; border-radius: var(--radius-card); background: var(--surface); padding: 24px 26px; display: flex; flex-direction: column; gap: 18px; }
+.card { position: relative; overflow: clip; border-radius: var(--radius-card); background: var(--surface); padding: 24px 26px; display: flex; flex-direction: column; gap: 18px; }
 .card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; }
 .card__title { font-size: 15px; font-weight: 600; }
 .card__glow { position: absolute; right: -140px; top: -200px; width: 520px; height: 520px; border-radius: 50%; pointer-events: none; }
@@ -101,7 +101,6 @@ a.btn-primary:hover { color: #fff; }
 .chip:hover { border-color: var(--text-2); }
 .chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 
-/* Benchmark filter on Today and Journal: 全部 + one chip per followed benchmark. */
 .bench-filter { display: flex; flex-wrap: wrap; gap: 8px; }
 .bench-filter .chip { display: inline-flex; align-items: center; gap: 8px; }
 .bench-filter__count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }

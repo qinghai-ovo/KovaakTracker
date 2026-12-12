@@ -18,8 +18,34 @@ export interface MapScenarioView {
   weeklyAverages: Array<number | null>;
   /** Counted runs of all time. */
   totalRuns: number;
+  /** Counted runs up to now, oldest first, for the score trend. */
+  runs: TrendRun[];
   /** Trained this week. */
   trained: boolean;
+}
+
+export type TrendRun = { score: number; date: string };
+/** The score trend's ranges: the last 10 runs, the last 7 or 30 days, or weekly averages over 6 training weeks. */
+export type TrendRange = "runs10" | "days7" | "days30" | "weeks6";
+
+export interface ScoreTrend {
+  /** One point per run, or per training week for "weeks6" (null for a week without runs). */
+  points: Array<{ score: number | null; date: string | null }>;
+  /** Trailing average of the last 5 points; empty with fewer than 4 runs (never for weekly points). */
+  movingAverage: Array<number | null>;
+}
+
+const DAY_MS = 86_400_000;
+const MOVING_WINDOW = 5;
+
+export function scoreTrend(runs: TrendRun[], range: TrendRange, weekly: Array<number | null>, now: Date): ScoreTrend {
+  if (range === "weeks6") return { points: weekly.map((score) => ({ score, date: null })), movingAverage: [] };
+  const since = range === "days7" ? now.getTime() - 7 * DAY_MS : range === "days30" ? now.getTime() - 30 * DAY_MS : -Infinity;
+  const inRange = runs.filter((run) => new Date(run.date).getTime() >= since);
+  const shown = range === "runs10" ? inRange.slice(-10) : inRange;
+  const movingAverage =
+    shown.length < 4 ? [] : shown.map((_, index) => average(shown.slice(Math.max(0, index - MOVING_WINDOW + 1), index + 1).map((run) => run.score)));
+  return { points: shown.map((run) => ({ score: run.score, date: run.date })), movingAverage };
 }
 
 export interface MapSubcategoryView {
@@ -79,6 +105,7 @@ export function mapScreen(input: ScreenInput): MapView {
       week,
       weeklyAverages: weeklyAverages(snapshot.counted, 6, { now: input.now, dayStartHour: settings.dayStartHour }),
       totalRuns: snapshot.counted.length,
+      runs: snapshot.counted.map((record) => ({ score: record.score, date: record.date })),
       trained: week.currentRuns > 0,
     };
   });

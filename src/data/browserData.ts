@@ -91,7 +91,7 @@ export function createBrowserData({
   recordStore = typeof indexedDB === "undefined" ? memoryRecordStore() : indexedDbRecordStore(),
 }: BrowserDataOptions = {}): TrackerData {
   let legacy: AppState = loadState(LEGACY_STORAGE_KEY, benchmarkFallback, storage);
-  let store: AppStore = parseAppStore(storage.getItem(APP_STORAGE_KEY));
+  let store: AppStore = parseAppStore(storage.getItem(APP_STORAGE_KEY), legacy.dailyReviewTableSettings);
   /** Imported runs; the source of truth is the record store, loaded below. */
   let csvRecords: ScoreRecord[] = legacy.csvRecords.map(compactRecord);
   let loading = true;
@@ -177,7 +177,7 @@ export function createBrowserData({
 
   function reloadFromStorage() {
     legacy = loadState(LEGACY_STORAGE_KEY, benchmarkFallback, storage);
-    store = parseAppStore(storage.getItem(APP_STORAGE_KEY));
+    store = parseAppStore(storage.getItem(APP_STORAGE_KEY), legacy.dailyReviewTableSettings);
     // The classic app imports into localStorage; take over runs it added there.
     const known = new Set(csvRecords.map((record) => record.id));
     const added = legacy.csvRecords.filter((record) => !known.has(record.id)).map(compactRecord);
@@ -389,7 +389,7 @@ export function createBrowserData({
       storageWarning = STORAGE_FULL;
     }
     legacy = normalizeState({ ...state, csvRecords: [] }, benchmarkFallback);
-    store = newUi ? parseAppStore(JSON.stringify(newUi)) : store;
+    store = newUi ? parseAppStore(JSON.stringify(newUi), legacy.dailyReviewTableSettings) : store;
     rebuild();
     return `已恢复 ${runs.length + state.manualRecords.length} 局成绩`;
   }

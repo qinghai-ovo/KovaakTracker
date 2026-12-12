@@ -159,3 +159,19 @@ test("followed benchmarks: switch, reorder and unfollow keep a stable list", () 
   const reopened = createBrowserData({ storage, clock: now, watch: false });
   assert.deepEqual(reopened.getSnapshot().tracked.map((entry) => entry.difficulty), ["Medium"], "the list survives a reload");
 });
+
+test("rank table look: saved with the new UI, inherited from the classic app until then", () => {
+  const now = () => new Date(2026, 10, 3, 21, 0);
+  const classic = { ...classicState(), dailyReviewTableSettings: { density: "wide", skew: 20, boldText: false } };
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classic) });
+  const data = createBrowserData({ storage, clock: now, watch: false });
+  assert.deepEqual([data.getSnapshot().preferences.rankSheet.density, data.getSnapshot().preferences.rankSheet.skew, data.getSnapshot().preferences.rankSheet.boldText], ["wide", 20, false]);
+
+  data.updatePreferences({ rankSheet: { ...data.getSnapshot().preferences.rankSheet, density: "ultra" } });
+  const reloaded = createBrowserData({ storage, clock: now, watch: false }).getSnapshot().preferences.rankSheet;
+  assert.equal(reloaded.density, "ultra", "the new UI's own setting wins after a reload");
+  assert.equal(reloaded.skew, 20);
+
+  const invalid = parseAppStore(JSON.stringify({ preferences: { rankSheet: { density: "huge", skew: 999, textSize: 10 } } }));
+  assert.deepEqual([invalid.preferences.rankSheet.density, invalid.preferences.rankSheet.skew, invalid.preferences.rankSheet.textSize], ["compact", 55, 80], "bad values fall back or clamp");
+});
