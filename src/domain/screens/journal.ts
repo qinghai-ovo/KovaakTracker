@@ -1,5 +1,6 @@
 import { shiftDayKey, trainingDayKey, trainingWeekRange } from "../day.ts";
 import { average } from "../stats.ts";
+import { buildWeeklyReview, type WeekRange, type WeeklyReview } from "../weeklyReview.ts";
 import { resolveSettings, scenarioSnapshot, type ScreenInput } from "./shared.ts";
 
 /** Training time of one session: first to last run plus roughly one run's length. */
@@ -60,6 +61,27 @@ export interface JournalView {
   };
   firstRunAt: string | null;
   lastRunAt: string | null;
+}
+
+/**
+ * The classic app's weekly review under the new UI's rules: only runs that count (not ignored, suspicious per the
+ * setting), grouped by training day, so a run at 02:30 on Monday still belongs to the week before.
+ */
+export function weeklyReviewScreen(input: ScreenInput, currentRange: WeekRange): WeeklyReview {
+  const settings = resolveSettings(input.settings);
+  const counted = new Map(input.scenarios.map((scenario) => [scenario.name, scenarioSnapshot(scenario, input, settings).counted]));
+  return buildWeeklyReview({
+    currentRange,
+    rankColors: input.rankColors,
+    scenarios: input.scenarios,
+    recordsForScenario: (name) => counted.get(name) ?? [],
+    dayKeyOf: (date) => trainingDayKey(date, settings.dayStartHour),
+  });
+}
+
+/** This training week (Monday to Sunday, days starting at the day-start hour). */
+export function currentTrainingWeek(input: ScreenInput): WeekRange {
+  return trainingWeekRange(input.now, resolveSettings(input.settings).dayStartHour);
 }
 
 export interface JournalInput extends ScreenInput {

@@ -3,6 +3,8 @@ import { trainingDayKey } from "../../domain/day.ts";
 import { journalScreen, type HeatCell, type JournalBlock } from "../../domain/screens/journal.ts";
 import type { MoodKey, TrackerSnapshot } from "../../data/trackerData.ts";
 import { BenchmarkFilter } from "../../app/BenchmarkFilter.tsx";
+import { Segmented } from "../../ui/Controls.tsx";
+import { WeeklyReview } from "./WeeklyReview.tsx";
 import { combinedInput, filterSources, stylesByScenario, useBenchmarkSources, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { navigate } from "../../app/router.ts";
 import { fmtClock, fmtDayHeader, fmtScore } from "../../ui/format.ts";
@@ -13,6 +15,11 @@ const MOODS: Array<[MoodKey, string, string[]]> = [
   ["sleep", "睡眠", ["好", "一般", "差"]],
   ["energy", "精力", ["充沛", "一般", "疲劳"]],
   ["warmup", "热身", ["充分", "简单", "没有"]],
+];
+
+const MODES: Array<{ value: "day" | "week"; label: string }> = [
+  { value: "day", label: "按天" },
+  { value: "week", label: "按周" },
 ];
 
 const HEAT = ["#E8ECF2", "#C6E7EE", "#86CEDD", "#34A3BC", "#0E7490"];
@@ -29,10 +36,11 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   const data = useTrackerData();
   const snapshot = useSnapshot();
   const sources = useBenchmarkSources(snapshot);
-  // Every followed benchmark by default; the buttons narrow the calendar, timeline and totals to one.
   const [filter, setFilter] = useState("all");
-  const input = useMemo(() => combinedInput(snapshot, filterSources(sources, filter)), [snapshot, sources, filter]);
-  const stylesByName = useMemo(() => stylesByScenario(filterSources(sources, filter)), [sources, filter]);
+  const [mode, setMode] = useState<"day" | "week">("day");
+  const shownSources = useMemo(() => filterSources(sources, filter), [sources, filter]);
+  const input = useMemo(() => combinedInput(snapshot, shownSources), [snapshot, shownSources]);
+  const stylesByName = useMemo(() => stylesByScenario(shownSources), [shownSources]);
   const view = useMemo(() => journalScreen({ ...input, dayKey: dayParam }), [input, dayParam]);
   const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "" };
   const previousDay = [...view.trainingDays].reverse().find((day) => day < view.selectedDay) ?? null;
@@ -47,6 +55,9 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
           </span>
           <h1 className="page-title page-title--cjk">训练日志</h1>
         </div>
+        <div className="journal-headtools">
+          <Segmented label="日志粒度" options={MODES} value={mode} onChange={setMode} />
+          {mode === "day" ? (
         <div className="journal-daynav">
           <button type="button" className="journal-daynav__btn" aria-label="上一个训练日" disabled={!previousDay} onClick={() => previousDay && navigate("journal", previousDay)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -60,10 +71,16 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
             </svg>
           </button>
         </div>
+          ) : null}
+        </div>
       </header>
 
       <BenchmarkFilter sources={sources} value={filter} onChange={setFilter} />
 
+      {mode === "week" ? (
+        <WeeklyReview sources={shownSources} />
+      ) : (
+        <>
       <Heatmap weeks={view.weeks} selected={view.selectedDay} />
 
       <div className="journal-layout">
@@ -127,6 +144,8 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
           <SetupCard snapshot={snapshot} dayKey={view.selectedDay} />
         </aside>
       </div>
+        </>
+      )}
     </>
   );
 }

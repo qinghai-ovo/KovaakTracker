@@ -52,12 +52,14 @@ export function buildWeeklyReview({
   rankColors = {},
   recordsForScenario,
   scenarios,
+  dayKeyOf = localDateKey,
 }: {
   currentRange: WeekRange;
   previousRange?: WeekRange;
   rankColors?: Record<string, string>;
   recordsForScenario: (scenarioName: string) => ScoreRecord[];
   scenarios: BenchmarkScenario[];
+  dayKeyOf?: (date: string) => string;
 }): WeeklyReview {
   const groups = new Map<string, { category: string; subcategory: string; scenarios: BenchmarkScenario[] }>();
   scenarios.forEach((scenario) => {
@@ -70,11 +72,11 @@ export function buildWeeklyReview({
 
   const weakCategories = [...groups.entries()]
     .map(([key, group]) => {
-      const currentScenarios = group.scenarios.map((scenario) => weeklyScenarioSummary(scenario, recordsForScenario(scenario.name), currentRange, rankColors));
+      const currentScenarios = group.scenarios.map((scenario) => weeklyScenarioSummary(scenario, recordsForScenario(scenario.name), currentRange, rankColors, dayKeyOf));
       const trainedCurrentScenarios = currentScenarios.filter((item) => item.avgScore !== null);
       if (!trainedCurrentScenarios.length) return null;
       const previousScenarios = group.scenarios
-        .map((scenario) => weeklyScenarioSummary(scenario, recordsForScenario(scenario.name), previousRange, rankColors))
+        .map((scenario) => weeklyScenarioSummary(scenario, recordsForScenario(scenario.name), previousRange, rankColors, dayKeyOf))
         .filter((item) => item.avgScore !== null);
       const currentProgressAvg = average(trainedCurrentScenarios.map((item) => item.progress)) ?? 0;
       const previousProgressAvg = previousScenarios.length ? average(previousScenarios.map((item) => item.progress)) : null;
@@ -98,8 +100,8 @@ export function buildWeeklyReview({
   return { currentRange, previousRange, weakCategories };
 }
 
-export function weeklyReviewMarkdown(review: WeeklyReview, limit = 5): string {
-  const lines = [`## Weekly Review: ${review.currentRange.start} - ${review.currentRange.end}`, "", "### 最弱分类"];
+export function weeklyReviewMarkdown(review: WeeklyReview, limit = 5, label?: string): string {
+  const lines = [`## Weekly Review: ${review.currentRange.start} - ${review.currentRange.end}${label ? ` · ${label}` : ""}`, "", "### 最弱分类"];
   const categories = review.weakCategories.slice(0, limit);
   if (!categories.length) {
     lines.push("", "本周还没有匹配当前 benchmark 的有效记录。");
@@ -121,9 +123,10 @@ function weeklyScenarioSummary(
   records: ScoreRecord[],
   range: WeekRange,
   rankColors: Record<string, string>,
+  dayKeyOf: (date: string) => string,
 ): WeeklyScenarioSummary {
   const scores = records
-    .filter((record) => isDateInRange(localDateKey(record.date), range))
+    .filter((record) => isDateInRange(dayKeyOf(record.date), range))
     .map((record) => record.score)
     .filter((score) => Number.isFinite(score) && score > 0);
   const avgScore = average(scores);
