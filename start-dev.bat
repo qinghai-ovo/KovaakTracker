@@ -31,12 +31,12 @@ if /i "%~1"=="--check" (
   exit /b %ERRORLEVEL%
 )
 
-echo [KovaakTracker] Starting React/Vite dev server...
-echo [KovaakTracker] URL: http://127.0.0.1:5173/react.html
+echo [KovaakTracker] Starting Vite dev server...
+echo [KovaakTracker] URL: http://127.0.0.1:5173/
 echo [KovaakTracker] Press Ctrl+C in this window to stop.
 echo.
 
-start "" "http://127.0.0.1:5173/react.html"
+start "" "http://127.0.0.1:5173/"
 call "%NODE_DIR%\npm.cmd" run dev -- --host 127.0.0.1 --port 5173
 
 echo.
