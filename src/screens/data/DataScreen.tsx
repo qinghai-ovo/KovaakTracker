@@ -300,8 +300,12 @@ function RecordRow({ row, name, rankInk, onToggle, onEdit }: { row: DataRecordVi
 
 function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapshot; editing: ScoreRecord | null; onDone: () => void }) {
   const data = useTrackerData();
-  const scenarios = snapshot.benchmark.scenarios;
-  const [scenario, setScenario] = useState(editing?.scenario ?? scenarios[0]?.name ?? "");
+  const names = snapshot.benchmark.scenarios.map((item) => item.name);
+  const options = editing?.scenario && !names.includes(editing.scenario) ? [editing.scenario, ...names] : names;
+  const [picked, setPicked] = useState(editing?.scenario ?? "");
+  // The scenarios can arrive after the form mounts or change with the benchmark, so the form
+  // saves what the select shows: the user's pick while it is listed, otherwise the first one.
+  const scenario = options.includes(picked) ? picked : (options[0] ?? "");
   const [score, setScore] = useState(editing ? String(editing.score) : "");
   const [date, setDate] = useState(toLocalInput(editing ? new Date(editing.date) : snapshot.now));
   const [note, setNote] = useState(editing?.note ?? "");
@@ -324,9 +328,9 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
       <h2 className="card__title">{editing ? "编辑手动成绩" : "手动添加成绩"}</h2>
       <label className="field">
         <span className="field__label">场景</span>
-        <select className="select" value={scenario} onChange={(event) => setScenario(event.target.value)}>
-          {scenarios.map((item) => (
-            <option key={item.name}>{item.name}</option>
+        <select className="select" value={scenario} onChange={(event) => setPicked(event.target.value)}>
+          {options.map((name) => (
+            <option key={name}>{name}</option>
           ))}
         </select>
       </label>
