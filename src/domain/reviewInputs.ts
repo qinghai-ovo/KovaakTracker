@@ -1,6 +1,4 @@
-import { effectiveRecords } from "./exclusions.ts";
-import { localDateKey } from "./stats.ts";
-import type { DailyReviewEntry, DailyReviewState, RecordExclusion, ScoreRecord, SetupProfile } from "./types.ts";
+import type { DailyReviewEntry, DailyReviewState, SetupProfile } from "./types.ts";
 
 export const emptySetupProfile: SetupProfile = {
   mouse: "",
@@ -59,28 +57,4 @@ export function normalizeDailyReviewState(value: Partial<DailyReviewState> | nul
 
 function hasDailyReviewState(state: DailyReviewState): boolean {
   return Boolean(state.caffeine || state.fatigue || state.sleep || state.warmup);
-}
-
-export function inferTrainingTimeForDate(records: ScoreRecord[], exclusions: Record<string, RecordExclusion>, dateKey: string): { start: string; end: string } | null {
-  const sameDay = effectiveRecords(records, exclusions)
-    .filter((record) => localDateKey(record.date) === dateKey)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  if (!sameDay.length) return null;
-  return {
-    start: timePart(sameDay[0].date),
-    end: timePart(sameDay[sameDay.length - 1].date),
-  };
-}
-
-export function resolvedSetupProfile(defaultProfile: SetupProfile, entry: DailyReviewEntry | undefined): SetupProfile {
-  return {
-    ...defaultProfile,
-    ...(entry?.setupOverride || {}),
-  };
-}
-
-function timePart(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }

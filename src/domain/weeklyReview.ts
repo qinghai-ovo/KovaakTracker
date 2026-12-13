@@ -33,15 +33,6 @@ export interface WeeklyReview {
   weakCategories: WeeklyCategorySummary[];
 }
 
-export function naturalWeekRange(referenceDate: Date = new Date()): WeekRange {
-  const date = new Date(referenceDate);
-  const day = date.getDay();
-  const mondayOffset = day === 0 ? -6 : 1 - day;
-  const start = shiftDate(date, mondayOffset);
-  const end = shiftDate(start, 6);
-  return { start: localDateKey(start), end: localDateKey(end) };
-}
-
 export function previousWeekRange(range: WeekRange): WeekRange {
   return { start: shiftDateKey(range.start, -7), end: shiftDateKey(range.end, -7) };
 }
