@@ -5,27 +5,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { toggleRecordCounted } from "../domain/exclusions.ts";
-import { sameScenario } from "../domain/scenario.ts";
-import type { AppState, RecordExclusion, ScoreRecord } from "../domain/types.ts";
+import type { AppState, ScoreRecord } from "../domain/types.ts";
 import type { StorageLike } from "../services/storage.ts";
 import { backupOf } from "./browserData.ts";
 import { failureText } from "./importLogic.ts";
-import {
-  activeRef,
-  APP_STORAGE_KEY,
-  followedInOrder,
-  followedWith,
-  followedWithout,
-  LEGACY_STORAGE_KEY,
-  manualRecord,
-  newManualId,
-  snapshotFromLegacy,
-  trackedRefs,
-  withDayNote,
-  type AppStore,
-  type TrackedRef,
-} from "./legacyState.ts";
+import { APP_STORAGE_KEY, LEGACY_STORAGE_KEY, legacyBackup } from "./legacyState.ts";
 import { syncThresholds } from "./thresholdSync.ts";
 import {
   benchmarksFromRows,
@@ -43,7 +27,8 @@ import {
   type Restored,
   type StoredRun,
 } from "./tauriRows.ts";
-import { trackedId, type FailedImport, type RestoreReport, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
+import type { FailedImport, RestoreReport, TrackerData, TrackerSnapshot } from "./trackerData.ts";
+import { followedRefs, trackerCore, type TrackerState } from "./trackerState.ts";
 
 /** Where the interim desktop app (before the database) remembered the stats folder. */
 export const DESKTOP_STATS_DIR_KEY = "kovaak-tracker-desktop-stats-dir";
@@ -118,72 +103,98 @@ export function createTauriData({
   webviewStorage = typeof localStorage === "undefined" ? null : localStorage,
   tick = true,
 }: TauriDataOptions = {}): TrackerData {
-  const initial = stateFromData(emptyData());
-  let legacy: AppState = initial.legacy;
-  let store: AppStore = initial.store;
-  let csvRecords: ScoreRecord[] = [];
-  let manualRecords: ScoreRecord[] = [];
   let lastRunId = 0;
   let loading = true;
   let watching = false;
   let folderError: string | null = null;
   let storageWarning: string | null = null;
   let importProgress: TrackerSnapshot["importProgress"] = null;
-  let failedImports: FailedImport[] = [];
   let restoreReport: RestoreReport | null = null;
-
-  const build = (): TrackerSnapshot => ({
-    ...snapshotFromLegacy(
-      { ...legacy, csvRecords, manualRecords },
-      store,
-      clock(),
-      { watching, folderAccess: legacy.statsFolderName ? "ready" : "none", loading, storageWarning, importProgress, folderError, restoreReport },
-      "tauri",
-    ),
-    failedImports,
+  const core = trackerCore({
+    initial: stateFromData(emptyData()).state,
+    source: "tauri",
+    clock,
+    live: (state) => ({ watching, folderAccess: state.statsDir ? "ready" : "none", loading, storageWarning, importProgress, folderError, restoreReport }),
+    save,
   });
-  let snapshot = build();
-  const listeners = new Set<() => void>();
-  const eventListeners = new Set<(event: TrackerEvent) => void>();
-
-  function rebuild() {
-    snapshot = build();
-    listeners.forEach((listener) => listener());
-  }
 
   /** Writes in the background; a failure keeps the change on screen and says it wasn't saved. */
-  function save(command: string, args?: Record<string, unknown>) {
+  function write(command: string, args?: Record<string, unknown>) {
     backend.invoke(command, args).catch((error: unknown) => {
       storageWarning = `刚才的修改没有写入数据库：${errorText(error)}`;
-      rebuild();
+      core.rebuild();
     });
   }
 
-  const now = () => clock().getTime();
-
-  function apply(data: AppData) {
-    const loaded = stateFromData(data);
-    legacy = loaded.legacy;
-    store = loaded.store;
-    csvRecords = loaded.csvRecords;
-    manualRecords = loaded.manualRecords;
-    lastRunId = loaded.lastRunId;
+  /** Stores what a change made different, one command per kind of row. */
+  function save(previous: TrackerState, next: TrackerState) {
+    if (next.exclusions !== previous.exclusions) {
+      Object.entries(next.exclusions).forEach(([key, item]) => {
+        if (previous.exclusions[key] !== item) write("override_set", { item: overrideFromExclusion(item, clock().getTime()) });
+      });
+      Object.keys(previous.exclusions).forEach((key) => {
+        if (!(key in next.exclusions)) write("override_clear", { identity: key });
+      });
+    }
+    if (next.manualRuns !== previous.manualRuns) {
+      const before = new Map(previous.manualRuns.map((record) => [record.id, record]));
+      next.manualRuns.forEach((record) => {
+        const run = before.get(record.id) === record ? null : runFromRecord(record, "manual");
+        if (run) write("manual_run_save", { run });
+      });
+      const kept = new Set(next.manualRuns.map((record) => record.id));
+      previous.manualRuns.forEach((record) => {
+        if (!kept.has(record.id)) write("manual_run_delete", { identity: record.id });
+      });
+    }
+    if (next.aliases !== previous.aliases) {
+      Object.entries(next.aliases).forEach(([rawName, scenarioName]) => {
+        if (previous.aliases[rawName] !== scenarioName) write("alias_set", { alias: { rawName, scenarioName } });
+      });
+    }
+    if (next.plan !== previous.plan) write("plan_save", { items: next.plan });
+    if (next.settings !== previous.settings || next.preferences !== previous.preferences) {
+      const before = settingRows(previous.settings, previous.preferences);
+      Object.entries(settingRows(next.settings, next.preferences)).forEach(([key, value]) => {
+        if (before[key] !== value) write("setting_set", { key, value });
+      });
+    }
+    // The importer keeps this setting itself (the tray menu changes it too).
+    if (next.preferences.autoImport !== previous.preferences.autoImport) write("import_set_auto", { enabled: next.preferences.autoImport });
+    if (next.setup !== previous.setup) write("setup_save", { setup: next.setup });
+    if (next.benchmarks !== previous.benchmarks) write("benchmarks_save", { items: rowsFromBenchmarks(next.benchmarks) });
+    if (next.syncedAt !== previous.syncedAt && next.syncedAt) write("setting_set", { key: SETTING.syncedAt, value: next.syncedAt });
+    if (next.tracked !== previous.tracked || next.selected !== previous.selected || next.benchmarks !== previous.benchmarks) write("tracked_save", { items: trackedRows(next) });
+    if (next.days !== previous.days) {
+      new Set([...Object.keys(previous.days), ...Object.keys(next.days)]).forEach((dayKey) => {
+        const day = next.days[dayKey];
+        // A day with neither a mood nor a note is deleted.
+        if (day !== previous.days[dayKey]) write("day_save", { day: { dayKey, mood: day?.mood ?? {}, note: day?.note ?? "" } });
+      });
+    }
   }
 
-  function applyWatcher(status: WatcherStatus) {
+  /** Shows what was just loaded; the importer's list of failed files stays until it reports again. */
+  function load(data: AppData) {
+    const loaded = stateFromData(data);
+    lastRunId = loaded.lastRunId;
+    core.replace({ ...loaded.state, failedImports: core.state.failedImports });
+  }
+
+  function applyWatcher(status: WatcherStatus, failed?: FailedImport[]) {
     watching = status.watching;
     folderError = status.error;
-    if (status.dir) legacy = { ...legacy, statsFolderName: status.dir };
-    if (typeof status.auto === "boolean" && status.auto !== store.preferences.autoImport) {
-      store = { ...store, preferences: { ...store.preferences, autoImport: status.auto } };
-    }
+    core.receive({
+      type: "folderStatus",
+      ...(status.dir ? { statsDir: status.dir } : {}),
+      ...(typeof status.auto === "boolean" ? { autoImport: status.auto } : {}),
+      ...(failed ? { failedImports: failed } : {}),
+    });
   }
 
   async function refreshImportStatus() {
     const status = await backend.invoke<ImportStatus>("import_status");
-    applyWatcher(status);
-    failedImports = status.failed.map(failedImport);
-    rebuild();
+    applyWatcher(status, status.failed.map(failedImport));
   }
 
   /** Data the interim desktop app kept in webview storage moves into an empty database, once. */
@@ -194,8 +205,8 @@ export function createTauriData({
     if (empty && (webviewStorage.getItem(LEGACY_STORAGE_KEY) || webviewStorage.getItem(APP_STORAGE_KEY))) {
       // Imported runs come back from the stats folder; everything else moves over.
       const backup = { ...(backupOf(webviewStorage) as Partial<AppState> & { newUi?: unknown }), csvRecords: [] };
-      const current = data.benchmarks.length ? benchmarksFromRows(data.benchmarks) : legacy.benchmarks;
-      await backend.invoke("data_restore", { backup: restoreFromBackup(backup, now(), current) });
+      const current = data.benchmarks.length ? benchmarksFromRows(data.benchmarks) : core.state.benchmarks;
+      await backend.invoke("data_restore", { backup: restoreFromBackup(backup, clock().getTime(), current) });
       restored = true;
     }
     const dir = webviewStorage.getItem(DESKTOP_STATS_DIR_KEY);
@@ -214,26 +225,23 @@ export function createTauriData({
         backend.listen<unknown>("runs:added", () => void fetchNewRuns()),
         backend.listen<{ done: number; total: number }>("import:progress", (progress) => {
           importProgress = progress.done < progress.total ? progress : null;
-          rebuild();
+          core.rebuild();
         }),
         backend.listen<ImportSummary>("import:finished", () => {
           importProgress = null;
           void refreshImportStatus().catch(() => undefined);
         }),
-        backend.listen<WatcherStatus>("watcher:status", (status) => {
-          applyWatcher(status);
-          rebuild();
-        }),
+        backend.listen<WatcherStatus>("watcher:status", (status) => applyWatcher(status)),
       ]);
       let data = await backend.invoke<AppData>("data_load");
       if (await migrateWebviewStorage(data)) data = await backend.invoke<AppData>("data_load");
-      apply(data);
+      load(data);
       await refreshImportStatus();
     } catch (error) {
       storageWarning = `无法读取桌面版数据库：${errorText(error)}`;
     } finally {
       loading = false;
-      rebuild();
+      core.rebuild();
     }
   })();
 
@@ -242,25 +250,22 @@ export function createTauriData({
   function fetchNewRuns(): Promise<void> {
     fetching = fetching.then(async () => {
       await ready;
-      let runs: StoredRun[];
+      let stored: StoredRun[];
       try {
-        runs = await backend.invoke<StoredRun[]>("runs_after", { after: lastRunId });
+        stored = await backend.invoke<StoredRun[]>("runs_after", { after: lastRunId });
       } catch {
         return;
       }
-      const known = new Set([...csvRecords, ...manualRecords].map((record) => record.id));
-      const added: ScoreRecord[] = [];
-      runs.forEach((run) => {
+      const known = new Set([...core.state.runs, ...core.state.manualRuns].map((record) => record.id));
+      const runs: ScoreRecord[] = [];
+      const manualRuns: ScoreRecord[] = [];
+      stored.forEach((run) => {
         lastRunId = Math.max(lastRunId, run.id);
         if (known.has(run.identity)) return;
-        const record = recordFromRun(run);
-        if (run.source === "manual") manualRecords = [...manualRecords, record];
-        else added.push(record);
+        (run.source === "manual" ? manualRuns : runs).push(recordFromRun(run));
       });
-      if (added.length) csvRecords = [...csvRecords, ...added];
-      legacy = { ...legacy, statsFolderUpdatedAt: clock().toISOString() };
-      rebuild();
-      if (added.length) eventListeners.forEach((listener) => listener({ type: "runs:added", records: added }));
+      core.receive({ type: "runsAdded", runs, manualRuns, at: clock().toISOString() });
+      core.announce(runs);
     });
     return fetching;
   }
@@ -268,48 +273,8 @@ export function createTauriData({
   if (tick && typeof window !== "undefined") {
     // Keep "today" correct when the window stays open past midnight / the day start hour.
     window.setInterval(() => {
-      if (clock().getMinutes() !== snapshot.now.getMinutes()) rebuild();
+      if (clock().getMinutes() !== core.data.getSnapshot().now.getMinutes()) core.rebuild();
     }, 30_000);
-  }
-
-  // ---- Changes -----------------------------------------------------------------------
-
-  function setExclusions(next: Record<string, RecordExclusion>) {
-    const previous = legacy.recordExclusions;
-    Object.entries(next).forEach(([key, item]) => {
-      if (previous[key] !== item) save("override_set", { item: overrideFromExclusion(item, now()) });
-    });
-    Object.keys(previous).forEach((key) => {
-      if (!(key in next)) save("override_clear", { identity: key });
-    });
-    legacy = { ...legacy, recordExclusions: next };
-    rebuild();
-  }
-
-  function saveManual(record: ScoreRecord) {
-    const run = runFromRecord(record, "manual");
-    if (run) save("manual_run_save", { run });
-  }
-
-  function saveTracked() {
-    save("tracked_save", { items: trackedRows(legacy, store) });
-  }
-
-  function select(ref: TrackedRef, tracked: TrackedRef[] = followedWith(legacy, store, ref)) {
-    store = { ...store, tracked };
-    legacy = { ...legacy, selectedBenchmark: ref.benchmark, selectedDifficulty: ref.difficulty };
-    saveTracked();
-    rebuild();
-  }
-
-  function saveSettingRows(before: Record<string, unknown>) {
-    Object.entries(settingRows(store.settings, store.preferences)).forEach(([key, value]) => {
-      if (before[key] !== value) save("setting_set", { key, value });
-    });
-  }
-
-  function saveDay(dayKey: string) {
-    save("day_save", { day: { dayKey, mood: store.moods[dayKey] ?? {}, note: legacy.dailyReviews[dayKey]?.note ?? "" } });
   }
 
   async function runImport(command: "stats_dir_set" | "import_rescan", args: Record<string, unknown>, dir: string): Promise<string> {
@@ -319,136 +284,31 @@ export function createTauriData({
   }
 
   return {
-    getSnapshot: () => snapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    onEvent(listener) {
-      eventListeners.add(listener);
-      return () => eventListeners.delete(listener);
-    },
-    toggleRunCounted(record, currentlyCounts) {
-      setExclusions(toggleRecordCounted(record, legacy.recordExclusions, currentlyCounts, clock().toISOString()));
-    },
-    addManualRun(input) {
-      const record = manualRecord(newManualId(manualRecords, now()), input);
-      manualRecords = [...manualRecords, record];
-      saveManual(record);
-      rebuild();
-    },
-    updateManualRun(id, input) {
-      const record = manualRecord(id, input);
-      manualRecords = manualRecords.map((item) => (item.id === id ? record : item));
-      saveManual(record);
-      rebuild();
-    },
-    deleteManualRun(id) {
-      manualRecords = manualRecords.filter((item) => item.id !== id);
-      save("manual_run_delete", { identity: id });
-      rebuild();
-    },
-    confirmAlias(rawName, scenarioName) {
-      store = { ...store, aliases: { ...store.aliases, [rawName]: scenarioName } };
-      save("alias_set", { alias: { rawName, scenarioName } });
-      rebuild();
-    },
-    addToPlan(scenarioName, targetRuns = 3) {
-      if (store.plan.some((item) => sameScenario(item.scenarioName, scenarioName))) return;
-      store = { ...store, plan: [...store.plan, { scenarioName, targetRuns }] };
-      save("plan_save", { items: store.plan });
-      rebuild();
-    },
-    updateSettings(patch) {
-      const before = settingRows(store.settings, store.preferences);
-      store = { ...store, settings: { ...store.settings, ...patch } };
-      saveSettingRows(before);
-      rebuild();
-    },
-    updatePreferences(patch) {
-      const before = settingRows(store.settings, store.preferences);
-      store = { ...store, preferences: { ...store.preferences, ...patch } };
-      saveSettingRows(before);
-      if (patch.autoImport !== undefined) save("import_set_auto", { enabled: patch.autoImport });
-      rebuild();
-    },
-    updateSetup(patch) {
-      legacy = { ...legacy, defaultSetupProfile: { ...legacy.defaultSetupProfile, ...patch } };
-      save("setup_save", { setup: legacy.defaultSetupProfile });
-      rebuild();
-    },
-    setDifficulty(difficulty) {
-      const active = activeRef(legacy);
-      if (active) select({ benchmark: active.benchmark, difficulty });
-    },
-    selectTracked(id) {
-      const ref = trackedRefs(legacy, store).find((item) => trackedId(item.benchmark, item.difficulty) === id);
-      if (ref) select(ref);
-    },
-    reorderTracked(ids) {
-      store = { ...store, tracked: followedInOrder(legacy, store, ids) };
-      saveTracked();
-      rebuild();
-    },
-    setTracked(benchmark, difficulty, tracked) {
-      if (tracked) {
-        store = { ...store, tracked: followedWith(legacy, store, { benchmark, difficulty }) };
-        saveTracked();
-        rebuild();
-        return;
-      }
-      const change = followedWithout(legacy, store, trackedId(benchmark, difficulty));
-      if (!change) return;
-      if (change.nextActive) {
-        select(change.nextActive, change.tracked);
-        return;
-      }
-      store = { ...store, tracked: change.tracked };
-      saveTracked();
-      rebuild();
-    },
-    updateDay(dayKey, patch) {
-      if (patch.note !== undefined) legacy = { ...legacy, dailyReviews: withDayNote(legacy.dailyReviews, dayKey, patch.note) };
-      if (patch.mood) store = { ...store, moods: { ...store.moods, [dayKey]: { ...store.moods[dayKey], ...patch.mood } } };
-      saveDay(dayKey);
-      rebuild();
-    },
+    ...core.data,
+    selectBenchmark: (name) => core.change({ type: "selectBenchmark", name }),
     async chooseStatsFolder() {
       await ready;
-      const path = await backend.pickDirectory(legacy.statsFolderName || undefined);
+      const path = await backend.pickDirectory(core.state.statsDir || undefined);
       if (!path) return "没有选择文件夹";
-      legacy = { ...legacy, statsFolderName: path };
-      rebuild();
+      core.receive({ type: "folderStatus", statsDir: path });
       return runImport("stats_dir_set", { path }, path);
     },
     async rescanStatsFolder({ full = false } = {}) {
       await ready;
-      const dir = legacy.statsFolderName;
+      const dir = core.state.statsDir;
       if (!dir) return "还没有选择 stats 文件夹";
       return runImport("import_rescan", { full }, dir);
     },
     async syncBenchmark() {
       await ready;
       const { benchmarks, messages } = await syncThresholds({
-        benchmarks: legacy.benchmarks,
-        followed: (list) => trackedRefs({ ...legacy, benchmarks: list }, store),
+        benchmarks: core.state.benchmarks,
+        followed: (list) => followedRefs({ ...core.state, benchmarks: list }),
         fetchImpl: backend.fetch,
         now: clock,
       });
-      const syncedAt = clock().toISOString();
-      legacy = { ...legacy, benchmarks, lastBenchmarkSyncDate: syncedAt };
-      const active = activeRef(legacy);
-      if (active) legacy = { ...legacy, selectedBenchmark: active.benchmark, selectedDifficulty: active.difficulty };
-      save("benchmarks_save", { items: rowsFromBenchmarks(benchmarks) });
-      save("setting_set", { key: SETTING.syncedAt, value: syncedAt });
-      saveTracked();
-      rebuild();
+      core.change({ type: "benchmarksSynced", benchmarks, at: clock().toISOString() });
       return messages.join(" · ");
-    },
-    selectBenchmark(name) {
-      const benchmark = legacy.benchmarks.find((item) => item.benchmarkName === name);
-      const difficulty = benchmark?.difficulties?.[0]?.difficultyName;
-      if (benchmark && difficulty) select({ benchmark: name, difficulty });
     },
     async importBackup(file) {
       const parsed = JSON.parse(await file.text()) as Partial<AppState> & { newUi?: unknown };
@@ -456,20 +316,21 @@ export function createTauriData({
         throw new Error("不是可识别的备份文件");
       }
       await ready;
-      const restore = restoreFromBackup(parsed, now(), legacy.benchmarks);
+      const restore = restoreFromBackup(parsed, clock().getTime(), core.state.benchmarks);
       const restored = await backend.invoke<Restored>("data_restore", { backup: restore });
       const data = await backend.invoke<AppData>("data_load");
-      apply(data);
+      load(data);
       restoreReport = restoreReportOf(restore, data, file.name, restored.copy);
-      rebuild();
+      core.rebuild();
       const different = restoreReport.rows.filter((row) => row.backup !== row.now).length;
       return different ? `已导入 ${file.name}，但有 ${different} 项数量和备份不一样，见下方核对` : `已导入 ${file.name}，数量和备份一致`;
     },
     dismissRestoreReport() {
       restoreReport = null;
-      rebuild();
+      core.rebuild();
     },
-    backup: () => ({ ...legacy, csvRecords, manualRecords, newUi: store }),
+    // The importer keeps its own list of failed files; a backup doesn't carry it.
+    backup: () => legacyBackup({ ...core.state, failedImports: [] }),
   };
 }
 

@@ -47,7 +47,7 @@ export function normalizeState(value: Partial<AppState> | null | undefined, fall
   };
 }
 
-function normalizeRecordExclusions(value: Record<string, Partial<RecordExclusion>> | null | undefined): Record<string, RecordExclusion> {
+export function normalizeRecordExclusions(value: Record<string, Partial<RecordExclusion>> | null | undefined): Record<string, RecordExclusion> {
   const source = value || {};
   return Object.fromEntries(
     Object.entries(source)

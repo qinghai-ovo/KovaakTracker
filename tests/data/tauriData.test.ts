@@ -4,7 +4,8 @@ import { createTauriData, DESKTOP_STATS_DIR_KEY, importSummaryMessage, type Taur
 import { benchmarksFromRows, recordFromRun, restoreFromBackup, restoreReport, rowsFromBenchmarks, runFromRecord, SETTING, settingRows, stateFromData, type AppData, type Restore, type StoredRun } from "../../src/data/tauriRows.ts";
 import { defaultScreenSettings } from "../../src/domain/screens/shared.ts";
 import { defaultPreferences } from "../../src/data/trackerData.ts";
-import { APP_STORAGE_KEY, LEGACY_STORAGE_KEY, newManualId } from "../../src/data/legacyState.ts";
+import { APP_STORAGE_KEY, LEGACY_STORAGE_KEY } from "../../src/data/legacyState.ts";
+import { newManualId } from "../../src/data/trackerState.ts";
 import { sampleThresholds, rankColors } from "../../src/data/fixtures/designSample.ts";
 import { compactRecord } from "../../src/data/recordStore.ts";
 import { parseKovaakCsvWithStatus } from "../../src/services/csv.ts";
@@ -428,5 +429,5 @@ test("rank table look: one setting row on the desktop, read back unchanged", () 
   const rows = settingRows(defaultScreenSettings, { ...defaultPreferences, rankSheet: look });
   assert.deepEqual(rows[SETTING.rankSheet], look);
   const data: AppData = { runs: [], overrides: [], aliases: [], benchmarks: [], tracked: [], days: [], plan: [], setup: null, settings: { [SETTING.rankSheet]: look }, lastImportAt: null };
-  assert.deepEqual(stateFromData(data).store.preferences.rankSheet, look);
+  assert.deepEqual(stateFromData(data).state.preferences.rankSheet, look);
 });

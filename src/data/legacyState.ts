@@ -5,8 +5,9 @@ import type { StableWindow } from "../domain/metrics.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import { defaultScreenSettings, type ScreenSettings } from "../domain/screens/shared.ts";
 import type { AppState, Benchmark, DailyReviewEntry, DailyReviewTableSettings, ScoreRecord } from "../domain/types.ts";
-import { normalizeDailyReviewTableSettings } from "../services/storage.ts";
+import { normalizeDailyReviewTableSettings, normalizeState } from "../services/storage.ts";
 import { defaultPreferences, trackedId, type AppPreferences, type CatalogEntry, type DayEntry, type FailedImport, type FolderAccess, type ManualRunInput, type MoodKey, type RestoreReport, type TodayPlanItem, type TrackedBenchmark, type TrackerSnapshot } from "./trackerData.ts";
+import type { TrackerState } from "./trackerState.ts";
 
 /** localStorage key the classic app reads and writes. */
 export const LEGACY_STORAGE_KEY = "kovaak-benchmark-tracker-v2";
@@ -261,4 +262,59 @@ export function withDayNote(dailyReviews: Record<string, DailyReviewEntry>, dayK
   const current = dailyReviews[dayKey];
   if (!current && !note) return dailyReviews;
   return { ...dailyReviews, [dayKey]: { ...(current ?? { dateKey: dayKey }), dateKey: dayKey, note } };
+}
+
+/** The tracker's state from the saved format; the runs are the ones `classic` holds. */
+export function stateFromLegacy(classic: AppState, store: AppStore): TrackerState {
+  const days: Record<string, DayEntry> = {};
+  Object.entries(classic.dailyReviews).forEach(([dayKey, entry]) => {
+    if (entry.note) days[dayKey] = { mood: {}, note: entry.note };
+  });
+  Object.entries(store.moods).forEach(([dayKey, mood]) => {
+    days[dayKey] = { mood: { ...mood }, note: days[dayKey]?.note ?? "" };
+  });
+  return {
+    benchmarks: classic.benchmarks,
+    selected: { benchmark: classic.selectedBenchmark, difficulty: classic.selectedDifficulty },
+    tracked: store.tracked,
+    runs: classic.csvRecords,
+    manualRuns: classic.manualRecords,
+    exclusions: classic.recordExclusions,
+    aliases: store.aliases,
+    plan: store.plan,
+    settings: store.settings,
+    preferences: store.preferences,
+    setup: classic.defaultSetupProfile,
+    days,
+    statsDir: classic.statsFolderName || null,
+    importedAt: classic.statsFolderUpdatedAt || null,
+    syncedAt: classic.lastBenchmarkSyncDate || null,
+    failedImports: store.failedImports,
+  };
+}
+
+/** The new UI's own values as saved; a day's mood is kept unless the day has only a note. */
+export function appStoreOf(state: TrackerState): AppStore {
+  const moods = Object.fromEntries(Object.entries(state.days).filter(([, day]) => Object.keys(day.mood).length || !day.note).map(([dayKey, day]) => [dayKey, day.mood]));
+  return { plan: state.plan, aliases: state.aliases, settings: state.settings, preferences: state.preferences, moods, tracked: state.tracked, failedImports: state.failedImports };
+}
+
+/** A backup of the state in the saved format, which either version can restore. */
+export function legacyBackup(state: TrackerState): AppState & { newUi: AppStore } {
+  return {
+    // Fields only the old app used keep its defaults.
+    ...normalizeState({}),
+    benchmarks: state.benchmarks,
+    manualRecords: state.manualRuns,
+    csvRecords: state.runs,
+    selectedBenchmark: state.selected.benchmark,
+    selectedDifficulty: state.selected.difficulty,
+    recordExclusions: state.exclusions,
+    dailyReviews: Object.fromEntries(Object.entries(state.days).filter(([, day]) => day.note).map(([dayKey, day]) => [dayKey, { dateKey: dayKey, note: day.note }])),
+    defaultSetupProfile: state.setup,
+    lastBenchmarkSyncDate: state.syncedAt ?? "",
+    statsFolderName: state.statsDir ?? "",
+    statsFolderUpdatedAt: state.importedAt ?? "",
+    newUi: appStoreOf(state),
+  };
 }
