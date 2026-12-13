@@ -5,22 +5,6 @@ export function recordKey(record: ScoreRecord): string {
   return record.id || `${record.source || "unknown"}:${record.scenario}:${record.date}:${record.score}`;
 }
 
-export function isExcluded(record: ScoreRecord, exclusions: Record<string, RecordExclusion>): boolean {
-  return exclusions[recordKey(record)]?.status === "excluded";
-}
-
-export function isSuspicious(record: ScoreRecord, exclusions: Record<string, RecordExclusion>): boolean {
-  return exclusions[recordKey(record)]?.status === "suspicious";
-}
-
-export function effectiveRecords(records: ScoreRecord[], exclusions: Record<string, RecordExclusion>): ScoreRecord[] {
-  return records.filter((record) => !isExcluded(record, exclusions));
-}
-
-export function annotateRecordExclusions(records: ScoreRecord[], exclusions: Record<string, RecordExclusion>): Array<{ record: ScoreRecord; exclusion: RecordExclusion | null }> {
-  return records.map((record) => ({ record, exclusion: exclusions[recordKey(record)] || null }));
-}
-
 export function buildRecordExclusions(records: ScoreRecord[], existing: Record<string, RecordExclusion> = {}, now = new Date().toISOString()): Record<string, RecordExclusion> {
   const next: Record<string, RecordExclusion> = { ...existing };
   records.forEach((record) => {
@@ -63,13 +47,6 @@ export function excludeRecordManually(
     ...exclusions,
     [key]: { recordKey: key, status: "excluded", reason: "manual", note, updatedAt: now },
   };
-}
-
-export function restoreRecordExclusion(record: ScoreRecord, exclusions: Record<string, RecordExclusion>): Record<string, RecordExclusion> {
-  const key = recordKey(record);
-  if (record.score === 0) return exclusions;
-  const { [key]: _removed, ...rest } = exclusions;
-  return rest;
 }
 
 /** How runs flagged as suspicious are treated: left out of metrics, or kept with a warning. */

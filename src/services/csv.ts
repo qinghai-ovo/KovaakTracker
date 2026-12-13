@@ -1,5 +1,5 @@
 import { normalizeScenarioName, scenarioFromFileName } from "../domain/scenario.ts";
-import type { CsvParseResult, ScoreRecord } from "../domain/types.ts";
+import type { CsvParseResult } from "../domain/types.ts";
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -86,10 +86,6 @@ export function parseKovaakDateFromFileName(fileName: string): Date | null {
   const date = new Date(year, month - 1, day, hour, minute, second);
   if (Number.isNaN(date.getTime())) return null;
   return date;
-}
-
-export function parseKovaakCsv(text: string, fileName: string, lastModified?: number, options: ParseKovaakCsvOptions = {}): ScoreRecord | null {
-  return parseKovaakCsvWithStatus(text, fileName, lastModified, options).record;
 }
 
 export interface ParseKovaakCsvOptions {
