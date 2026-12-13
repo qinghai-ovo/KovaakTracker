@@ -1,5 +1,4 @@
-import { toggleRecordCounted } from "../domain/exclusions.ts";
-import { sameScenario } from "../domain/scenario.ts";
+import { normalizeDailyReviews } from "../domain/reviewInputs.ts";
 import { resolveScenarioName } from "../domain/screens/data.ts";
 import type { AppState, CsvImportStatus, ScoreRecord } from "../domain/types.ts";
 import { browserFetch, LocalDevProxyUnavailableError } from "../services/browserFetch.ts";
@@ -8,27 +7,12 @@ import type { CsvReadableFile } from "../services/fileImport.ts";
 import { loadState, normalizeState, type StorageLike } from "../services/storage.ts";
 import { benchmarkFallback } from "./benchmarkFallback.ts";
 import { importedFileNames, importMessage, mergeImport } from "./importLogic.ts";
-import {
-  activeRef,
-  APP_STORAGE_KEY,
-  followedInOrder,
-  followedWith,
-  followedWithout,
-  type LiveState,
-  LEGACY_STORAGE_KEY,
-  manualRecord,
-  newManualId,
-  parseAppStore,
-  snapshotFromLegacy,
-  trackedRefs,
-  withDayNote,
-  type AppStore,
-  type TrackedRef,
-} from "./legacyState.ts";
+import { APP_STORAGE_KEY, appStoreOf, LEGACY_STORAGE_KEY, parseAppStore, stateFromLegacy, withDayNote } from "./legacyState.ts";
 import { syncThresholds } from "./thresholdSync.ts";
 import { compactRecord, indexedDbRecordStore, memoryRecordStore, type RecordStore } from "./recordStore.ts";
 import { folderPermission, folderPickerSupported, listStatsFiles, pickStatsFolder, rememberedStatsFolder } from "./statsFolder.ts";
-import { trackedId, type FolderAccess, type TrackerData, type TrackerEvent, type TrackerSnapshot } from "./trackerData.ts";
+import type { DayEntry, FolderAccess, TrackerData } from "./trackerData.ts";
+import { followedRefs, trackerCore, type LiveStatus, type TrackerState } from "./trackerState.ts";
 
 /** How often the remembered stats folder is checked for new files (also while the page is in the background). */
 const POLL_MS = 15_000;
@@ -69,7 +53,7 @@ type RawState = Partial<AppState> & Record<string, unknown>;
 interface BrowserDataOptions {
   storage?: StorageLike;
   clock?: () => Date;
-  /** Listen for changes made in other tabs (e.g. an import in the classic app). Off in tests. */
+  /** Listen for changes made in other tabs. Off in tests. */
   watch?: boolean;
   folderApi?: StatsFolderApi;
   fetchImpl?: typeof fetch;
@@ -77,11 +61,17 @@ interface BrowserDataOptions {
   recordStore?: RecordStore;
 }
 
+/** Days whose note differs between two states. */
+function changedNotes(previous: Record<string, DayEntry>, next: Record<string, DayEntry>): string[] {
+  if (previous === next) return [];
+  return [...new Set([...Object.keys(previous), ...Object.keys(next)])].filter((dayKey) => (previous[dayKey]?.note ?? "") !== (next[dayKey]?.note ?? ""));
+}
+
 /**
  * Real data in this browser. Imported runs live in IndexedDB (a long history does not fit in
- * localStorage); everything else (exclusions, manual runs, notes, benchmarks) stays in the
- * classic app's localStorage entry, so both UIs share it. Both pages must be opened from the
- * same address (127.0.0.1 and localhost keep separate storage).
+ * localStorage); everything else (exclusions, manual runs, notes, benchmarks) stays in
+ * localStorage in the old app's format (legacyState.ts), which backups use too. Pages opened
+ * from 127.0.0.1 and from localhost keep separate storage.
  */
 export function createBrowserData({
   storage = localStorage,
@@ -91,32 +81,6 @@ export function createBrowserData({
   fetchImpl = browserFetch,
   recordStore = typeof indexedDB === "undefined" ? memoryRecordStore() : indexedDbRecordStore(),
 }: BrowserDataOptions = {}): TrackerData {
-  let legacy: AppState = loadState(LEGACY_STORAGE_KEY, benchmarkFallback, storage);
-  let store: AppStore = parseAppStore(storage.getItem(APP_STORAGE_KEY), legacy.dailyReviewTableSettings);
-  /** Imported runs; the source of truth is the record store, loaded below. */
-  let csvRecords: ScoreRecord[] = legacy.csvRecords.map(compactRecord);
-  let loading = true;
-  let storageWarning: string | null = null;
-  let importProgress: LiveState["importProgress"] = null;
-  let folder: StatsFolderRef | null = null;
-  let folderAccess: FolderAccess = folderApi.supported() ? "none" : "unsupported";
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let importing: Promise<string> | null = null;
-  const live = (): LiveState => ({ watching: pollTimer !== null, folderAccess, loading, storageWarning, importProgress });
-  const view = () => ({ ...legacy, csvRecords });
-  let snapshot: TrackerSnapshot = snapshotFromLegacy(view(), store, clock(), live());
-  const listeners = new Set<() => void>();
-  const eventListeners = new Set<(event: TrackerEvent) => void>();
-
-  function rebuild() {
-    snapshot = snapshotFromLegacy(view(), store, clock(), live());
-    listeners.forEach((listener) => listener());
-  }
-
-  function emitAdded(records: ScoreRecord[]) {
-    if (records.length) eventListeners.forEach((listener) => listener({ type: "runs:added", records }));
-  }
-
   function readRaw(): RawState {
     try {
       const parsed = JSON.parse(storage.getItem(LEGACY_STORAGE_KEY) || "{}");
@@ -126,80 +90,120 @@ export function createBrowserData({
     }
   }
 
-  /** Changes only the given fields of the classic app's saved state, keeping everything else. */
-  function writeLegacy(patch: (raw: RawState, current: AppState) => void) {
+  /**
+   * What this browser has saved. Imported runs belong in the record store; `legacyRuns` are runs
+   * an older version kept in localStorage, still to be moved there.
+   */
+  function readStorage(): { state: TrackerState; legacyRuns: ScoreRecord[] } {
     const raw = readRaw();
-    patch(raw, legacy);
+    // Without runs, so the low-score rule only flags the manual ones here (the screens flag the rest).
+    const classic = normalizeState({ ...raw, csvRecords: [] }, benchmarkFallback);
+    const state = stateFromLegacy(classic, parseAppStore(storage.getItem(APP_STORAGE_KEY), classic.dailyReviewTableSettings));
+    return { state, legacyRuns: Array.isArray(raw.csvRecords) ? raw.csvRecords.map(compactRecord) : [] };
+  }
+
+  const saved = readStorage();
+  let loading = true;
+  let storageWarning: string | null = null;
+  let importProgress: LiveStatus["importProgress"] = null;
+  let folder: StatsFolderRef | null = null;
+  let folderAccess: FolderAccess = folderApi.supported() ? "none" : "unsupported";
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let importing: Promise<string> | null = null;
+  const core = trackerCore({
+    initial: { ...saved.state, runs: saved.legacyRuns },
+    source: "browser",
+    clock,
+    live: () => ({ watching: pollTimer !== null, folderAccess, loading, storageWarning, importProgress, folderError: null, restoreReport: null }),
+    save,
+  });
+
+  /** Changes only the given fields of the saved old-format state, keeping everything else. */
+  function writeRaw(patch: (raw: RawState) => void) {
+    const raw = readRaw();
+    patch(raw);
     try {
       storage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(raw));
     } catch {
       // Keep the edit for this session and say so, instead of silently reloading old data.
       storageWarning = STORAGE_FULL;
     }
-    legacy = normalizeState(raw as Partial<AppState>, benchmarkFallback);
-    rebuild();
   }
 
-  function saveStore() {
+  /** Stores what a change made different. Imported runs are not in here: the import stores them itself. */
+  function save(previous: TrackerState, next: TrackerState) {
+    const changed = (key: keyof TrackerState) => next[key] !== previous[key];
+    const notes = changedNotes(previous.days, next.days);
+    if (notes.length || (["benchmarks", "selected", "manualRuns", "exclusions", "setup", "syncedAt", "statsDir", "importedAt"] as const).some(changed)) {
+      writeRaw((raw) => {
+        if (changed("benchmarks")) raw.benchmarks = next.benchmarks;
+        if (changed("selected")) {
+          raw.selectedBenchmark = next.selected.benchmark;
+          raw.selectedDifficulty = next.selected.difficulty;
+        }
+        if (changed("manualRuns")) raw.manualRecords = next.manualRuns;
+        if (changed("exclusions")) raw.recordExclusions = next.exclusions;
+        if (changed("setup")) raw.defaultSetupProfile = next.setup;
+        if (changed("syncedAt")) raw.lastBenchmarkSyncDate = next.syncedAt ?? "";
+        if (changed("statsDir")) raw.statsFolderName = next.statsDir ?? "";
+        if (changed("importedAt")) raw.statsFolderUpdatedAt = next.importedAt ?? "";
+        if (notes.length) raw.dailyReviews = notes.reduce((reviews, dayKey) => withDayNote(reviews, dayKey, next.days[dayKey]?.note ?? ""), normalizeDailyReviews(raw.dailyReviews));
+      });
+    }
+    const store = JSON.stringify(appStoreOf(next));
+    if (store === JSON.stringify(appStoreOf(previous))) return;
     try {
-      storage.setItem(APP_STORAGE_KEY, JSON.stringify(store));
+      storage.setItem(APP_STORAGE_KEY, store);
     } catch {
       storageWarning = STORAGE_FULL;
     }
   }
 
-  function writeStore(next: Partial<AppStore>) {
-    store = { ...store, ...next };
-    saveStore();
-    rebuild();
-  }
-
-  /** Reads saved runs; moves runs the classic app kept in localStorage into the record store. */
+  /** Reads saved runs; moves runs an older version kept in localStorage into the record store. */
   const ready: Promise<void> = (async () => {
     try {
       const stored = await recordStore.loadAll();
       const known = new Set(stored.map((record) => record.id));
-      const fromLegacy = legacy.csvRecords.filter((record) => !known.has(record.id)).map(compactRecord);
+      const fromLegacy = saved.legacyRuns.filter((record) => !known.has(record.id));
       if (fromLegacy.length) await recordStore.put(fromLegacy);
-      csvRecords = [...stored, ...fromLegacy];
-      if (legacy.csvRecords.length) {
+      if (saved.legacyRuns.length) {
         // They are safe in the record store now; free localStorage for everything else.
-        writeLegacy((raw) => {
+        writeRaw((raw) => {
           raw.csvRecords = [];
         });
       }
+      core.replace({ ...core.state, runs: [...stored, ...fromLegacy] });
     } catch {
       storageWarning = "无法打开浏览器数据库，导入的成绩只保留到关闭页面为止。";
     } finally {
       loading = false;
-      rebuild();
+      core.rebuild();
     }
   })();
 
   function reloadFromStorage() {
-    legacy = loadState(LEGACY_STORAGE_KEY, benchmarkFallback, storage);
-    store = parseAppStore(storage.getItem(APP_STORAGE_KEY), legacy.dailyReviewTableSettings);
-    // The classic app imports into localStorage; take over runs it added there.
-    const known = new Set(csvRecords.map((record) => record.id));
-    const added = legacy.csvRecords.filter((record) => !known.has(record.id)).map(compactRecord);
+    const { state, legacyRuns } = readStorage();
+    // Runs an older version added to localStorage move into the record store.
+    const known = new Set(core.state.runs.map((record) => record.id));
+    const added = legacyRuns.filter((record) => !known.has(record.id));
     if (added.length) {
-      csvRecords = [...csvRecords, ...added];
       void recordStore.put(added).catch(() => {
         storageWarning = STORAGE_FULL;
       });
     }
-    rebuild();
-    emitAdded(added);
+    core.replace({ ...state, runs: added.length ? [...core.state.runs, ...added] : core.state.runs });
+    core.rebuild();
+    core.announce(added);
   }
 
   if (watch && typeof window !== "undefined") {
-    // Another tab (usually the classic app after an import) changed the saved data.
+    // Another tab changed the saved data.
     window.addEventListener("storage", (event) => {
       if (event.key === LEGACY_STORAGE_KEY || event.key === APP_STORAGE_KEY) reloadFromStorage();
     });
     // Keep "today" correct when the page stays open past midnight / the day start hour.
     window.setInterval(() => {
-      if (clock().getMinutes() !== snapshot.now.getMinutes()) rebuild();
+      if (clock().getMinutes() !== core.data.getSnapshot().now.getMinutes()) core.rebuild();
     }, 30_000);
   }
 
@@ -210,10 +214,10 @@ export function createBrowserData({
   /** Parses the given files and merges them into the saved runs. */
   async function importFiles(files: CsvReadableFile[], folderName: string, { full = false, silent = false } = {}): Promise<string> {
     await ready;
-    const known = full ? new Set<string>() : importedFileNames(csvRecords);
+    const known = full ? new Set<string>() : importedFileNames(core.state.runs);
     const toRead = files.filter((file) => !known.has(file.name));
-    const scenarios = snapshot.benchmark.scenarios;
-    const matchScenarioName = (name: string) => resolveScenarioName(name, scenarios, store.aliases);
+    const scenarios = core.data.getSnapshot().benchmark.scenarios;
+    const matchScenarioName = (name: string) => resolveScenarioName(name, scenarios, core.state.aliases);
     const imported: ScoreRecord[] = [];
     const statuses: CsvImportStatus[] = [];
     const showProgress = toRead.length > 100;
@@ -228,36 +232,31 @@ export function createBrowserData({
       }
       if (showProgress && index % 200 === 0) {
         importProgress = { done: index, total: toRead.length };
-        rebuild();
+        core.rebuild();
         await yieldToBrowser();
       }
     }
     importProgress = null;
 
-    const outcome = mergeImport(csvRecords, imported, statuses, store.failedImports);
+    const current = core.state.runs;
+    const outcome = mergeImport(current, imported, statuses, core.state.failedImports);
     const nextIds = new Set(outcome.csvRecords.map((record) => record.id));
-    const removed = csvRecords.filter((record) => !nextIds.has(record.id)).map((record) => record.id ?? "");
+    const removed = current.filter((record) => !nextIds.has(record.id)).map((record) => record.id ?? "");
     try {
       if (removed.length) await recordStore.remove(removed);
       if (imported.length) await recordStore.put(imported);
     } catch {
       storageWarning = "成绩没能写入浏览器数据库，刷新页面后可能会丢失。请先导出备份。";
     }
-    csvRecords = outcome.csvRecords;
     if (outcome.scanned || !silent) {
-      store = { ...store, failedImports: outcome.failedImports };
-      saveStore();
-      writeLegacy((raw) => {
-        raw.statsFolderName = folderName;
-        raw.statsFolderUpdatedAt = clock().toISOString();
-      });
+      core.change({ type: "runsImported", runs: outcome.csvRecords, failedImports: outcome.failedImports, statsDir: folderName, at: clock().toISOString() });
     } else {
-      rebuild();
+      core.replace({ ...core.state, runs: outcome.csvRecords });
+      core.rebuild();
     }
-    emitAdded(outcome.added);
+    core.announce(outcome.added);
     return importMessage(outcome, folderName);
   }
-
   /** Runs one import at a time; a second request waits for the first. */
   function exclusive(run: () => Promise<string>): Promise<string> {
     const next = (importing ?? Promise.resolve("")).catch(() => "").then(run);
@@ -269,7 +268,7 @@ export function createBrowserData({
 
   function setAccess(next: FolderAccess) {
     folderAccess = next;
-    rebuild();
+    core.rebuild();
   }
 
   function stopPolling() {
@@ -284,8 +283,8 @@ export function createBrowserData({
    */
   function startPolling() {
     stopPolling();
-    if (!watch || !folder || folderAccess !== "ready" || !store.preferences.autoImport) {
-      rebuild();
+    if (!watch || !folder || folderAccess !== "ready" || !core.state.preferences.autoImport) {
+      core.rebuild();
       return;
     }
     pollTimer = setInterval(() => {
@@ -297,7 +296,7 @@ export function createBrowserData({
         setAccess("needs-permission");
       });
     }, POLL_MS);
-    rebuild();
+    core.rebuild();
   }
 
   async function readFolder(handle: StatsFolderRef, full: boolean): Promise<string> {
@@ -323,8 +322,8 @@ export function createBrowserData({
     let result;
     try {
       result = await syncThresholds({
-        benchmarks: legacy.benchmarks.length ? legacy.benchmarks : benchmarkFallback,
-        followed: (benchmarks) => trackedRefs({ ...legacy, benchmarks }, store),
+        benchmarks: core.state.benchmarks.length ? core.state.benchmarks : benchmarkFallback,
+        followed: (benchmarks) => followedRefs({ ...core.state, benchmarks }),
         fetchImpl,
         now: clock,
       });
@@ -332,148 +331,40 @@ export function createBrowserData({
       if (error instanceof LocalDevProxyUnavailableError) return "在线同步需要用 start-dev.bat 打开 http://127.0.0.1:5173/app.html";
       throw error;
     }
-    const { benchmarks, messages } = result;
-    const active = activeRef({ ...legacy, benchmarks });
-    writeLegacy((raw) => {
-      raw.benchmarks = benchmarks;
-      if (active) {
-        raw.selectedBenchmark = active.benchmark;
-        raw.selectedDifficulty = active.difficulty;
-      }
-      raw.lastBenchmarkSyncDate = clock().toISOString();
-    });
-    return messages.join(" · ");
-  }
-
-  // ---- Followed benchmarks -------------------------------------------------------------
-
-  /** Saves the followed list (plus extra refs) so switching never drops the previous benchmark. */
-  function rememberTracked(...extra: TrackedRef[]) {
-    writeStore({ tracked: followedWith(legacy, store, ...extra) });
-  }
-
-  function select(ref: TrackedRef) {
-    rememberTracked(ref);
-    writeLegacy((raw) => {
-      raw.selectedBenchmark = ref.benchmark;
-      raw.selectedDifficulty = ref.difficulty;
-    });
+    core.change({ type: "benchmarksSynced", benchmarks: result.benchmarks, at: clock().toISOString() });
+    return result.messages.join(" · ");
   }
 
   // ---- Backup ------------------------------------------------------------------------
 
+  /** Replaces everything with a backup (this app's or the old app's format). */
   async function importBackup(file: File): Promise<string> {
     const parsed = JSON.parse(await file.text()) as Partial<AppState> & { newUi?: unknown };
     if (!parsed || typeof parsed !== "object" || (!Array.isArray(parsed.csvRecords) && !Array.isArray(parsed.manualRecords))) {
       throw new Error("不是可识别的备份文件");
     }
     await ready;
-    const state = normalizeState(parsed, benchmarkFallback);
+    const restored = normalizeState(parsed, benchmarkFallback);
     const { newUi, ...classic } = parsed;
-    const runs = state.csvRecords.map(compactRecord);
+    const runs = restored.csvRecords.map(compactRecord);
     await recordStore.replaceAll(runs);
-    csvRecords = runs;
     // Runs live in the record store; keep localStorage small.
     try {
-      storage.setItem(LEGACY_STORAGE_KEY, JSON.stringify({ ...classic, ...state, csvRecords: [] }));
+      storage.setItem(LEGACY_STORAGE_KEY, JSON.stringify({ ...classic, ...restored, csvRecords: [] }));
       if (newUi) storage.setItem(APP_STORAGE_KEY, JSON.stringify(newUi));
     } catch {
       storageWarning = STORAGE_FULL;
     }
-    legacy = normalizeState({ ...state, csvRecords: [] }, benchmarkFallback);
-    store = newUi ? parseAppStore(JSON.stringify(newUi), legacy.dailyReviewTableSettings) : store;
-    rebuild();
-    return `已恢复 ${runs.length + state.manualRecords.length} 局成绩`;
+    core.replace({ ...readStorage().state, runs });
+    core.rebuild();
+    return `已恢复 ${runs.length + restored.manualRecords.length} 局成绩`;
   }
 
   return {
-    getSnapshot: () => snapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    onEvent(listener) {
-      eventListeners.add(listener);
-      return () => eventListeners.delete(listener);
-    },
-    toggleRunCounted(record, currentlyCounts) {
-      writeLegacy((raw, current) => {
-        raw.recordExclusions = toggleRecordCounted(record, current.recordExclusions, currentlyCounts);
-      });
-    },
-    addManualRun(input) {
-      writeLegacy((raw, current) => {
-        raw.manualRecords = [...current.manualRecords, manualRecord(newManualId(current.manualRecords, Date.now()), input)];
-      });
-    },
-    updateManualRun(id, input) {
-      writeLegacy((raw, current) => {
-        raw.manualRecords = current.manualRecords.map((record) => (record.id === id ? manualRecord(id, input) : record));
-      });
-    },
-    deleteManualRun(id) {
-      writeLegacy((raw, current) => {
-        raw.manualRecords = current.manualRecords.filter((record) => record.id !== id);
-      });
-    },
-    confirmAlias(rawName, scenarioName) {
-      writeStore({ aliases: { ...store.aliases, [rawName]: scenarioName } });
-    },
-    addToPlan(scenarioName, targetRuns = 3) {
-      if (store.plan.some((item) => sameScenario(item.scenarioName, scenarioName))) return;
-      writeStore({ plan: [...store.plan, { scenarioName, targetRuns }] });
-    },
-    updateSettings(patch) {
-      writeStore({ settings: { ...store.settings, ...patch } });
-    },
+    ...core.data,
     updatePreferences(patch) {
-      writeStore({ preferences: { ...store.preferences, ...patch } });
+      core.data.updatePreferences(patch);
       if (patch.autoImport !== undefined) startPolling();
-    },
-    updateSetup(patch) {
-      writeLegacy((raw, current) => {
-        raw.defaultSetupProfile = { ...current.defaultSetupProfile, ...patch };
-      });
-    },
-    setDifficulty(difficulty) {
-      const active = activeRef(legacy);
-      if (active) select({ benchmark: active.benchmark, difficulty });
-    },
-    selectTracked(id) {
-      const ref = trackedRefs(legacy, store).find((item) => trackedId(item.benchmark, item.difficulty) === id);
-      if (ref) select(ref);
-    },
-    reorderTracked(ids) {
-      writeStore({ tracked: followedInOrder(legacy, store, ids) });
-    },
-    setTracked(benchmark, difficulty, tracked) {
-      if (tracked) {
-        rememberTracked({ benchmark, difficulty });
-        return;
-      }
-      const change = followedWithout(legacy, store, trackedId(benchmark, difficulty));
-      if (!change) return;
-      const next = change.nextActive;
-      if (next) {
-        // Switch first, otherwise the still-active benchmark would be re-added to the list.
-        writeLegacy((raw) => {
-          raw.selectedBenchmark = next.benchmark;
-          raw.selectedDifficulty = next.difficulty;
-        });
-      }
-      writeStore({ tracked: change.tracked });
-    },
-    updateDay(dayKey, patch) {
-      if (patch.note !== undefined) {
-        const note = patch.note;
-        writeLegacy((raw, current) => {
-          raw.dailyReviews = withDayNote(current.dailyReviews, dayKey, note);
-        });
-      }
-      if (patch.mood) {
-        const mood = { ...store.moods[dayKey], ...patch.mood };
-        writeStore({ moods: { ...store.moods, [dayKey]: mood } });
-      }
     },
     async chooseStatsFolder() {
       if (!folderApi.supported()) return "这个浏览器不能选择文件夹，请用 Chrome 或 Edge，或改为选择 CSV 文件";
@@ -496,21 +387,17 @@ export function createBrowserData({
       return readFolder(handle, full);
     },
     importCsvFiles(files, folderName) {
-      const name = folderName || legacy.statsFolderName || "CSV 文件";
+      const name = folderName || core.state.statsDir || "CSV 文件";
       return exclusive(() => importFiles(files, name, { full: true }));
     },
     syncBenchmark,
-    selectBenchmark(name) {
-      const benchmark = legacy.benchmarks.find((item) => item.benchmarkName === name);
-      const difficulty = benchmark?.difficulties?.[0]?.difficultyName;
-      if (benchmark && difficulty) select({ benchmark: name, difficulty });
-    },
+    selectBenchmark: (name) => core.change({ type: "selectBenchmark", name }),
     importBackup,
-    backup: () => ({ ...(backupOf(storage) as Record<string, unknown>), csvRecords }),
+    backup: () => ({ ...(backupOf(storage) as Record<string, unknown>), csvRecords: core.state.runs }),
   };
 }
 
-/** Backup in the classic app's format plus the new UI's own state, restorable by either UI. */
+/** Backup in the old app's format plus the new UI's own values (legacyState.ts), as saved in this browser. */
 export function backupOf(storage: StorageLike = localStorage): unknown {
   let classic: Record<string, unknown> = {};
   try {
@@ -521,7 +408,7 @@ export function backupOf(storage: StorageLike = localStorage): unknown {
   return { ...classic, newUi: parseAppStore(storage.getItem(APP_STORAGE_KEY)) };
 }
 
-/** True when the classic app has saved any runs in this browser. */
+/** True when runs are saved in this browser's localStorage. */
 export function hasBrowserData(storage: StorageLike = localStorage): boolean {
   const state = loadState(LEGACY_STORAGE_KEY, benchmarkFallback, storage);
   return state.csvRecords.length + state.manualRecords.length > 0;

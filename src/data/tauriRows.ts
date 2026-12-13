@@ -1,14 +1,16 @@
-// The desktop database's rows (src-tauri/src/db/app_data.rs) and how they map to the shapes the
-// rules and screens already use (the classic app's AppState plus the new UI's AppStore).
+// The desktop database's rows (src-tauri/src/db/app_data.rs) and how they map to the tracker's
+// state (trackerState.ts).
 import { localIso } from "../domain/day.ts";
 import { recordKey } from "../domain/exclusions.ts";
-import { emptySetupProfile } from "../domain/reviewInputs.ts";
-import type { AppState, Benchmark, RecordExclusion, ScoreRecord, SetupProfile } from "../domain/types.ts";
-import { normalizeState } from "../services/storage.ts";
-import { benchmarkFallback } from "./benchmarkFallback.ts";
-import { activeRef, parseAppStore, trackedRefs, type AppStore } from "./legacyState.ts";
-import type { AppPreferences, RestoreReport } from "./trackerData.ts";
+import { emptySetupProfile, normalizeSetupProfile } from "../domain/reviewInputs.ts";
 import type { ScreenSettings } from "../domain/screens/shared.ts";
+import type { AppState, Benchmark, RecordExclusion, ScoreRecord, SetupProfile } from "../domain/types.ts";
+import { normalizeBenchmarkCategories } from "../services/benchmark.ts";
+import { normalizeRecordExclusions, normalizeState } from "../services/storage.ts";
+import { benchmarkFallback } from "./benchmarkFallback.ts";
+import { parseAppStore, stateFromLegacy } from "./legacyState.ts";
+import type { AppPreferences, DayEntry, RestoreReport } from "./trackerData.ts";
+import { activeRef, DEFAULT_SELECTED, followedRefs, parsePlan, parsePreferences, parseSettings, type TrackerState } from "./trackerState.ts";
 
 export type RunSource = "file" | "manual" | "legacy";
 
@@ -229,9 +231,9 @@ export function rowsFromBenchmarks(benchmarks: Benchmark[]): StoredDifficulty[] 
 }
 
 /** The followed benchmarks to store: the sidebar list with the active one marked. */
-export function trackedRows(state: AppState, store: AppStore): StoredTracked[] {
+export function trackedRows(state: Pick<TrackerState, "benchmarks" | "selected" | "tracked">): StoredTracked[] {
   const active = activeRef(state);
-  return trackedRefs(state, store).map((ref) => ({
+  return followedRefs(state).map((ref) => ({
     ...ref,
     active: active !== null && active.benchmark === ref.benchmark && active.difficulty === ref.difficulty,
   }));
@@ -251,71 +253,50 @@ export function settingRows(settings: ScreenSettings, preferences: AppPreference
   };
 }
 
-export interface LoadedState {
-  /** Everything but runs, which are kept apart (`csvRecords` / `manualRecords` are empty). */
-  legacy: AppState;
-  store: AppStore;
-  csvRecords: ScoreRecord[];
-  manualRecords: ScoreRecord[];
-  /** Highest run id seen, to ask for newer runs. */
-  lastRunId: number;
-}
-
-/** Turns what `data_load` returned into the shapes the screens are built from. */
-export function stateFromData(data: AppData): LoadedState {
-  const csvRecords: ScoreRecord[] = [];
-  const manualRecords: ScoreRecord[] = [];
+/** Turns what `data_load` returned into the tracker's state, and the highest run id seen (to ask for newer runs). */
+export function stateFromData(data: AppData): { state: TrackerState; lastRunId: number } {
+  const runs: ScoreRecord[] = [];
+  const manualRuns: ScoreRecord[] = [];
   let lastRunId = 0;
   data.runs.forEach((run) => {
-    (run.source === "manual" ? manualRecords : csvRecords).push(recordFromRun(run));
+    (run.source === "manual" ? manualRuns : runs).push(recordFromRun(run));
     lastRunId = Math.max(lastRunId, run.id);
   });
   const settings = data.settings;
   const text = (key: string) => (typeof settings[key] === "string" ? (settings[key] as string) : "");
   const active = data.tracked.find((item) => item.active);
-  const dailyReviews: AppState["dailyReviews"] = {};
-  const moods: AppStore["moods"] = {};
+  const days: Record<string, DayEntry> = {};
   data.days.forEach((day) => {
-    if (day.note) dailyReviews[day.dayKey] = { dateKey: day.dayKey, note: day.note };
-    if (day.mood && typeof day.mood === "object" && Object.keys(day.mood).length) moods[day.dayKey] = { ...(day.mood as Record<string, string>) };
+    const mood = day.mood && typeof day.mood === "object" && Object.keys(day.mood).length ? { ...(day.mood as DayEntry["mood"]) } : {};
+    if (day.note || Object.keys(mood).length) days[day.dayKey] = { mood, note: String(day.note || "") };
   });
-  // Without runs, so the low-score rule's flags are not stored as if the player had chosen them.
-  const legacy = normalizeState(
-    {
-      benchmarks: data.benchmarks.length ? benchmarksFromRows(data.benchmarks) : benchmarkFallback,
-      ...(active ? { selectedBenchmark: active.benchmark, selectedDifficulty: active.difficulty } : {}),
-      recordExclusions: Object.fromEntries(data.overrides.map((item) => [item.identity, exclusionFromOverride(item)])),
-      dailyReviews,
-      defaultSetupProfile: data.setup ?? emptySetupProfile,
-      lastBenchmarkSyncDate: text(SETTING.syncedAt),
-      statsFolderName: text(SETTING.statsDir),
-      statsFolderUpdatedAt: isoOrEmpty(data.lastImportAt),
-    },
-    benchmarkFallback,
-  );
-  // parseAppStore checks every value and falls back to defaults.
-  const store = parseAppStore(
-    JSON.stringify({
-      plan: data.plan.map((item) => ({ scenarioName: item.scenarioName, targetRuns: item.targetRuns })),
-      aliases: Object.fromEntries(data.aliases.map((alias) => [alias.rawName, alias.scenarioName])),
-      settings: {
-        dayStartHour: settings[SETTING.dayStartHour],
-        stableWindow: settings[SETTING.stableWindow],
-        suspiciousPolicy: settings[SETTING.suspicious],
-      },
-      preferences: {
-        autoImport: settings[SETTING.autoImport],
-        notifyAfterRun: settings[SETTING.notifyAfterRun],
-        shortNames: settings[SETTING.shortNames],
-        showInRank: settings[SETTING.showInRank],
-        theme: settings[SETTING.theme],
-        rankSheet: settings[SETTING.rankSheet],
-      },
-      moods,
-      tracked: data.tracked.map(({ benchmark, difficulty }) => ({ benchmark, difficulty })),
+  const state: TrackerState = {
+    benchmarks: normalizeBenchmarkCategories(data.benchmarks.length ? benchmarksFromRows(data.benchmarks) : benchmarkFallback),
+    selected: { benchmark: active?.benchmark || DEFAULT_SELECTED.benchmark, difficulty: active?.difficulty || DEFAULT_SELECTED.difficulty },
+    tracked: data.tracked.map(({ benchmark, difficulty }) => ({ benchmark, difficulty })),
+    runs,
+    manualRuns,
+    exclusions: normalizeRecordExclusions(Object.fromEntries(data.overrides.map((item) => [item.identity, exclusionFromOverride(item)]))),
+    aliases: Object.fromEntries(data.aliases.map((alias) => [alias.rawName, alias.scenarioName])),
+    plan: parsePlan(data.plan),
+    settings: parseSettings({ dayStartHour: settings[SETTING.dayStartHour], stableWindow: settings[SETTING.stableWindow], suspiciousPolicy: settings[SETTING.suspicious] }),
+    preferences: parsePreferences({
+      autoImport: settings[SETTING.autoImport],
+      notifyAfterRun: settings[SETTING.notifyAfterRun],
+      shortNames: settings[SETTING.shortNames],
+      showInRank: settings[SETTING.showInRank],
+      theme: settings[SETTING.theme],
+      rankSheet: settings[SETTING.rankSheet],
     }),
-  );
-  return { legacy, store, csvRecords, manualRecords, lastRunId };
+    setup: normalizeSetupProfile(data.setup ?? emptySetupProfile),
+    days,
+    statsDir: text(SETTING.statsDir) || null,
+    importedAt: isoOrEmpty(data.lastImportAt) || null,
+    syncedAt: text(SETTING.syncedAt) || null,
+    // The importer reports these (import_status).
+    failedImports: [],
+  };
+  return { state, lastRunId };
 }
 
 /** What `data_restore` returns. */
@@ -357,8 +338,8 @@ export function restoreReport(restore: Restore, data: AppData, fileName: string,
  */
 export function restoreFromBackup(parsed: Partial<AppState> & { newUi?: unknown }, now: number, currentBenchmarks: Benchmark[]): Restore {
   const hasBenchmarks = Array.isArray(parsed.benchmarks) && parsed.benchmarks.length > 0;
-  const state = normalizeState({ ...parsed, ...(hasBenchmarks ? {} : { benchmarks: currentBenchmarks }), csvRecords: [], manualRecords: [] }, []);
-  const store = parseAppStore(parsed.newUi ? JSON.stringify(parsed.newUi) : null, state.dailyReviewTableSettings);
+  const classic = normalizeState({ ...parsed, ...(hasBenchmarks ? {} : { benchmarks: currentBenchmarks }), csvRecords: [], manualRecords: [] }, []);
+  const state = stateFromLegacy(classic, parseAppStore(parsed.newUi ? JSON.stringify(parsed.newUi) : null, classic.dailyReviewTableSettings));
   const list = (value: unknown) => (Array.isArray(value) ? (value as ScoreRecord[]) : []);
   // Two manual runs added in the same millisecond could share an id; the second gets a suffix so
   // both are kept (the database stores one run per identity).
@@ -374,26 +355,18 @@ export function restoreFromBackup(parsed: Partial<AppState> & { newUi?: unknown 
     ...list(parsed.csvRecords).map((record) => runFromRecord({ ...record, source: "csv" }, "legacy")),
     ...manual.map((record) => runFromRecord(record, "manual")),
   ].filter((run): run is NewRun => run !== null);
-  const days = new Map<string, StoredDay>();
-  Object.entries(state.dailyReviews).forEach(([dayKey, entry]) => {
-    if (entry.note) days.set(dayKey, { dayKey, mood: {}, note: entry.note });
-  });
-  Object.entries(store.moods).forEach(([dayKey, mood]) => {
-    days.set(dayKey, { dayKey, mood, note: days.get(dayKey)?.note ?? "" });
-  });
-  const syncedAt = state.lastBenchmarkSyncDate;
   return {
     runs,
-    overrides: Object.values(state.recordExclusions).map((item) => overrideFromExclusion(item, now)),
-    aliases: Object.entries(store.aliases).map(([rawName, scenarioName]) => ({ rawName, scenarioName })),
+    overrides: Object.values(state.exclusions).map((item) => overrideFromExclusion(item, now)),
+    aliases: Object.entries(state.aliases).map(([rawName, scenarioName]) => ({ rawName, scenarioName })),
     benchmarks: hasBenchmarks ? rowsFromBenchmarks(state.benchmarks) : null,
-    tracked: trackedRows(state, store),
-    days: [...days.values()],
-    plan: store.plan.map((item) => ({ scenarioName: item.scenarioName, targetRuns: item.targetRuns })),
-    setup: state.defaultSetupProfile,
+    tracked: trackedRows(state),
+    days: Object.entries(state.days).map(([dayKey, day]) => ({ dayKey, mood: day.mood, note: day.note })),
+    plan: state.plan.map((item) => ({ scenarioName: item.scenarioName, targetRuns: item.targetRuns })),
+    setup: state.setup,
     settings: {
-      ...settingRows(store.settings, store.preferences),
-      ...(syncedAt ? { [SETTING.syncedAt]: syncedAt } : {}),
+      ...settingRows(state.settings, state.preferences),
+      ...(state.syncedAt ? { [SETTING.syncedAt]: state.syncedAt } : {}),
     },
   };
 }

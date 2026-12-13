@@ -4,7 +4,7 @@ import type { Benchmark } from "../domain/types.ts";
 import { mergeBenchmarks } from "../services/benchmark.ts";
 import { fetchEvxlBenchmarks, fetchKovaakBenchmarkDetails } from "../services/benchmarkSync.ts";
 import { LocalDevProxyUnavailableError } from "../services/browserFetch.ts";
-import type { TrackedRef } from "./legacyState.ts";
+import type { TrackedRef } from "./trackerState.ts";
 
 const EVXL_BENCHMARK_URL = "https://evxl.app/benchmarks/Viscose%20Benchmarks%20S2";
 /** Any Steam id works for reading thresholds; this is the one the classic app uses. */
