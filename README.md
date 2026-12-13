@@ -60,7 +60,7 @@ To try a build without touching your data, set `KOVAAK_TRACKER_DATA_DIR` to anot
 | --- | --- |
 | `npm run dev` | Start the Vite development server. |
 | `npm run typecheck` | Check TypeScript types. |
-| `npm run check:ts-modules` | Run core data and service checks. |
+| `npm test` | Run the unit tests in `tests/`. |
 | `npm run check:fallback` | Check bundled benchmark metadata. |
 | `npm run check:csv-parity -- "<stats folder>"` | Check that the desktop importer (Rust) reads a stats folder exactly like the browser version. Needs Rust. |
 | `npm run build` | Build the app into `dist/`. |

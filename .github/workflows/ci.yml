@@ -29,14 +29,6 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # This older check builds fixtures from UTC timestamps but asserts local
-      # wall-clock times, so it only passes in the time zone it was written
-      # in. The tests under tests/ do not depend on the time zone.
-      - name: Module checks
-        run: npm run check:ts-modules
-        env:
-          TZ: Asia/Tokyo
-
       - name: Benchmark fallback checks
         run: npm run check:fallback
 

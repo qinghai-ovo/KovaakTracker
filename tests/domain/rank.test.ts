@@ -6,6 +6,7 @@ import {
   progressPercentForScore,
   rankIndexForScore,
   rankPositionFromProgress,
+  rankSegmentFill,
 } from "../../src/domain/rank.ts";
 import { sampleThresholds } from "../../src/data/fixtures/designSample.ts";
 
@@ -35,5 +36,18 @@ test("ladder progress converts back to the same rank, including exact rank lines
     if (position.index >= 0 && position.index < th.length - 1) {
       assert.ok(Math.abs(position.inRank - inRankProgress(score, th)) < 1e-6, `inRank at ${score}`);
     }
+  }
+});
+
+test("ladder progress below, inside and past the rank lines matches the rank cells and never drops", () => {
+  const lines = [100, 200, 300, 400];
+  assert.equal(progressPercentForScore(null, lines), 0);
+  assert.equal(progressPercentForScore(100, []), 0);
+  assert.deepEqual([0, 50, 99, 100, 150, 400, 500].map((score) => progressPercentForScore(score, lines)), [0, 12.5, 24.75, 25, 37.5, 100, 100]);
+  for (let score = 1; score <= 500; score += 1) {
+    const progress = progressPercentForScore(score, lines);
+    assert.ok(progress >= progressPercentForScore(score - 1, lines), `drops at ${score}`);
+    const cells = lines.reduce((sum, _, index) => sum + rankSegmentFill(score, lines, index), 0) / lines.length;
+    assert.ok(Math.abs(progress - cells) < 1e-9, `differs from the rank cells at ${score}`);
   }
 });

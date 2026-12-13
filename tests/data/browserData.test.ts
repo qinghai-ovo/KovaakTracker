@@ -39,7 +39,7 @@ function classicState() {
     selectedBenchmark: "Viscose Benchmarks S2",
     selectedDifficulty: "Easier",
     recordExclusions: {},
-    dailyReviews: { "2026-11-05": { dateKey: "2026-11-05", note: "手腕有点紧", state: { caffeine: "一杯", fatigue: "", sleep: "", warmup: "" } } },
+    dailyReviews: { "2026-11-05": { dateKey: "2026-11-05", note: "手腕有点紧", state: { caffeine: "一杯", fatigue: "", sleep: "", warmup: "" }, setupOverride: { dpi: "800" } } },
     defaultSetupProfile: { mouse: "M", mousepad: "P", sensitivity: "0.32", dpi: "1600", fov: "103", notes: "" },
     lastBenchmarkSyncDate: "2026-11-05T01:12:00.000Z",
     statsFolderName: "stats",
@@ -104,6 +104,7 @@ test("edits are written back without touching other saved fields", () => {
   assert.ok(saved.manualRecords[1].date.endsWith("Z"), "manual runs are stored like the classic app does");
   assert.equal(saved.dailyReviews["2026-11-05"].note, "改过的笔记");
   assert.equal(saved.dailyReviews["2026-11-05"].state.caffeine, "一杯", "classic review fields are preserved");
+  assert.deepEqual(saved.dailyReviews["2026-11-05"].setupOverride, { dpi: "800" });
   assert.equal(saved.defaultSetupProfile.dpi, "800");
   assert.equal(saved.selectedDifficulty, "Medium");
 
@@ -162,10 +163,16 @@ test("followed benchmarks: switch, reorder and unfollow keep a stable list", () 
 
 test("rank table look: saved with the new UI, inherited from the classic app until then", () => {
   const now = () => new Date(2026, 10, 3, 21, 0);
-  const classic = { ...classicState(), dailyReviewTableSettings: { density: "wide", skew: 20, boldText: false } };
+  const classicTable = { density: "wide", skew: 20, boldText: false, textSize: 115, showProgressPercent: false, useRankColumnColors: true };
+  const classic = { ...classicState(), dailyReviewTableSettings: classicTable };
   const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classic) });
   const data = createBrowserData({ storage, clock: now, watch: false });
-  assert.deepEqual([data.getSnapshot().preferences.rankSheet.density, data.getSnapshot().preferences.rankSheet.skew, data.getSnapshot().preferences.rankSheet.boldText], ["wide", 20, false]);
+  const inherited = data.getSnapshot().preferences.rankSheet;
+  assert.deepEqual(
+    [inherited.density, inherited.skew, inherited.boldText, inherited.textSize, inherited.showProgressPercent, inherited.useRankColumnColors, inherited.outerRadius],
+    ["wide", 20, false, 115, false, true, 8],
+    "a field the classic app did not save keeps its default",
+  );
 
   data.updatePreferences({ rankSheet: { ...data.getSnapshot().preferences.rankSheet, density: "ultra" } });
   const reloaded = createBrowserData({ storage, clock: now, watch: false }).getSnapshot().preferences.rankSheet;
@@ -174,4 +181,35 @@ test("rank table look: saved with the new UI, inherited from the classic app unt
 
   const invalid = parseAppStore(JSON.stringify({ preferences: { rankSheet: { density: "huge", skew: 999, textSize: 10 } } }));
   assert.deepEqual([invalid.preferences.rankSheet.density, invalid.preferences.rankSheet.skew, invalid.preferences.rankSheet.textSize], ["compact", 55, 80], "bad values fall back or clamp");
+});
+
+test("a browser with nothing saved starts from the bundled benchmark list and default settings", () => {
+  const snapshot = createBrowserData({ storage: memoryStorage(), clock: now, watch: false }).getSnapshot();
+  assert.equal(snapshot.benchmark.name, "Viscose Benchmarks S2");
+  assert.deepEqual(snapshot.catalog, [{ benchmark: "Viscose Benchmarks S2", difficulties: ["Easier", "Medium", "Hard", "Expert"] }]);
+  assert.deepEqual([snapshot.records, snapshot.days, snapshot.exclusions, snapshot.setup.mouse], [[], {}, {}, ""]);
+  const table = snapshot.preferences.rankSheet;
+  assert.deepEqual([table.density, table.progressStyle, table.skew, table.boldText, table.showProgressPercent], ["compact", "normal", 45, true, true]);
+});
+
+test("benchmarks saved before KovaaK split its categories are filed the way its benchmark page does", () => {
+  const cached = {
+    benchmarkName: "Cached",
+    difficulties: [
+      {
+        difficultyName: "Easier",
+        rankColors,
+        scenarios: [
+          { name: "ww4t Voltaic", category: "Speed", subcategory: "Speed", rankMaxes: [90, 102] },
+          { name: "VT Aether Novice S5 Hard Bot 1 90%", category: "Speed", subcategory: "Speed", rankMaxes: [1550, 2150] },
+        ],
+      },
+    ],
+  };
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify({ benchmarks: [cached], selectedBenchmark: "Cached" }) });
+  const scenarios = createBrowserData({ storage, clock: now, watch: false }).getSnapshot().benchmark.scenarios;
+  assert.deepEqual(scenarios.map((s) => [s.name, s.category, s.subcategory]), [
+    ["ww4t Voltaic", "Flick Tech", "Speed"],
+    ["VT Aether Novice S5 Hard Bot 1 90%", "Reactive Tracking", "Speed"],
+  ]);
 });
