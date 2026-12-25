@@ -250,6 +250,17 @@ test("rank table look: saved with the new UI, inherited from the classic app unt
   assert.deepEqual([invalid.preferences.rankSheet.density, invalid.preferences.rankSheet.skew, invalid.preferences.rankSheet.textSize], ["compact", 55, 80], "bad values fall back or clamp");
 });
 
+test("the chosen theme survives a reload; one the app does not know is light", () => {
+  const storage = memoryStorage();
+  const theme = () => createBrowserData({ storage, clock: now, watch: false }).getSnapshot().preferences.theme;
+  assert.equal(theme(), "light");
+  for (const chosen of ["dark", "system", "light"] as const) {
+    createBrowserData({ storage, clock: now, watch: false }).updatePreferences({ theme: chosen });
+    assert.equal(theme(), chosen);
+  }
+  assert.equal(parseAppStore(JSON.stringify({ preferences: { theme: "sepia" } })).preferences.theme, "light");
+});
+
 test("a browser with nothing saved starts from the bundled benchmark list and default settings", () => {
   const snapshot = createBrowserData({ storage: memoryStorage(), clock: now, watch: false }).getSnapshot();
   assert.equal(snapshot.benchmark.name, "Viscose Benchmarks S2");

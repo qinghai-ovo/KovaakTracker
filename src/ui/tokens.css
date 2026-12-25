@@ -1,35 +1,81 @@
-/* Design tokens from the v2 design canvas ("polar daylight", light theme). */
+/* Design tokens: the light theme is the v2 design canvas's "polar daylight". */
+
+/* data-theme is the chosen preference (src/app/useTheme.ts). It only sets color-scheme, which picks the side of every light-dark() color. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="system"] { color-scheme: light dark; }
+
 :root {
-  --bg: #f5f7fa;
-  --surface: #ffffff;
-  --surface-muted: #f1f4f8;
-  --text: #121a2b;
-  --text-2: #3a4356;
-  --muted: #5b6577;
-  --faint: #646d80;
-  --line: rgba(15, 22, 38, 0.08);
-  --line-strong: rgba(15, 22, 38, 0.12);
-  --accent: #0e7490;
-  --accent-hover: #155e75;
-  --accent-soft: rgba(14, 116, 144, 0.08);
-  --accent-tint: #e8f5f8;
-  --positive: #2563eb;
-  --negative: #c2570c;
-  --track-empty: #e3e8f0;
-  --on-accent: #ffffff;
+  --bg: light-dark(#f5f7fa, #0c111b);
+  --surface: light-dark(#ffffff, #151c2a);
+  --surface-muted: light-dark(#f1f4f8, #1d2636);
+  --text: light-dark(#121a2b, #e9eef7);
+  --text-2: light-dark(#3a4356, #c2cbdb);
+  --muted: light-dark(#5b6577, #9aa6ba);
+  --faint: light-dark(#646d80, #909cb2);
+  --line: light-dark(rgba(15, 22, 38, 0.08), rgba(196, 210, 238, 0.12));
+  --line-strong: light-dark(rgba(15, 22, 38, 0.12), rgba(196, 210, 238, 0.18));
+  --accent: light-dark(#0e7490, #58c7dd);
+  --accent-hover: light-dark(#155e75, #83d8e9);
+  --accent-soft: light-dark(rgba(14, 116, 144, 0.08), rgba(88, 199, 221, 0.14));
+  --accent-tint: light-dark(#e8f5f8, #132c37);
+  --positive: light-dark(#2563eb, #93b4ff);
+  --negative: light-dark(#c2570c, #f7a36b);
+  --track-empty: light-dark(#e3e8f0, #2c374b);
+  --on-accent: light-dark(#ffffff, #06222a);
+
+  /* The same line and accent at other strengths; the number is the light theme's alpha in percent. */
+  --line-6: light-dark(rgba(15, 22, 38, 0.06), rgba(196, 210, 238, 0.1));
+  --line-10: light-dark(rgba(15, 22, 38, 0.1), rgba(196, 210, 238, 0.16));
+  --line-14: light-dark(rgba(15, 22, 38, 0.14), rgba(196, 210, 238, 0.24));
+  --line-16: light-dark(rgba(15, 22, 38, 0.16), rgba(196, 210, 238, 0.26));
+  --line-18: light-dark(rgba(15, 22, 38, 0.18), rgba(196, 210, 238, 0.28));
+  --line-20: light-dark(rgba(15, 22, 38, 0.2), rgba(196, 210, 238, 0.32));
+  --accent-7: light-dark(rgba(14, 116, 144, 0.07), rgba(88, 199, 221, 0.12));
+  --accent-10: light-dark(rgba(14, 116, 144, 0.1), rgba(88, 199, 221, 0.16));
+  --accent-18: light-dark(rgba(14, 116, 144, 0.18), rgba(88, 199, 221, 0.26));
+  --accent-20: light-dark(rgba(14, 116, 144, 0.2), rgba(88, 199, 221, 0.28));
+  --accent-40: light-dark(rgba(14, 116, 144, 0.4), rgba(88, 199, 221, 0.5));
+  --accent-45: light-dark(rgba(14, 116, 144, 0.45), rgba(88, 199, 221, 0.55));
+  --accent-55: light-dark(rgba(14, 116, 144, 0.55), rgba(88, 199, 221, 0.55));
+  --shadow-14: light-dark(rgba(15, 22, 38, 0.14), rgba(0, 0, 0, 0.5));
+  --shadow-16: light-dark(rgba(15, 22, 38, 0.16), rgba(0, 0, 0, 0.5));
+  --shadow-20: light-dark(rgba(15, 22, 38, 0.2), rgba(0, 0, 0, 0.7));
+
+  --control: light-dark(#e9edf3, #273246);
+  --control-hover: light-dark(#dfe4ec, #313d54);
+  --control-on: light-dark(#ffffff, #43516b);
+  --switch-off: light-dark(#cbd3de, #6b7a94);
+  --surface-active: light-dark(#eef5f7, #152c38);
+  --tab-hover: light-dark(rgba(255, 255, 255, 0.6), rgba(196, 210, 238, 0.06));
+  --warn-tint: light-dark(#fdf3ec, #33221a);
+  --warn-soft: light-dark(rgba(194, 87, 12, 0.1), rgba(247, 163, 107, 0.16));
+  --warn-line: light-dark(rgba(194, 87, 12, 0.3), rgba(247, 163, 107, 0.4));
+  --warn-ink: light-dark(#9a4508, #ffb488);
+  --sample-tint: light-dark(#fff7e8, #2a2519);
+  --sample-line: light-dark(rgba(180, 120, 20, 0.35), rgba(232, 188, 85, 0.35));
+  --suggestion-ink: light-dark(#2b4a53, #b8d6df);
+  --legend-rank: light-dark(#1f74a6, #7bcaf0);
+  --stem-off: light-dark(rgba(91, 101, 119, 0.35), rgba(154, 166, 186, 0.45));
+  /* Training calendar, from no training to the longest days. */
+  --heat-0: light-dark(#e8ecf2, #232d3f);
+  --heat-1: light-dark(#c6e7ee, #1a4f5e);
+  --heat-2: light-dark(#86cedd, #1f7387);
+  --heat-3: #34a3bc;
+  --heat-4: light-dark(#0e7490, #8ae0f1);
 
   --role-latest: var(--text);
   --role-today-best: var(--accent);
-  --role-pb: #8a5a00;
-  --role-pb-mark: #b7860b;
-  --role-pb-tint: #fbf6e9;
+  --role-pb: light-dark(#8a5a00, #e8bc55);
+  --role-pb-mark: light-dark(#b7860b, #d9a530);
+  --role-pb-tint: light-dark(#fbf6e9, #2d2617);
   --role-usual: var(--muted);
   --role-avg: var(--text-2);
-  --level-band: rgba(91, 101, 119, 0.16);
-  --on-ink-pb: #f3c64e;
-  --on-ink-best: #67d4ea;
-  --on-ink-up: #9cbcff;
-  --on-ink-down: #ffb37a;
+  --level-band: light-dark(rgba(91, 101, 119, 0.16), rgba(154, 166, 186, 0.17));
+  --on-ink-pb: light-dark(#f3c64e, #8a5a00);
+  --on-ink-best: light-dark(#67d4ea, #0e7490);
+  --on-ink-up: light-dark(#9cbcff, #1d55d4);
+  --on-ink-down: light-dark(#ffb37a, #b04e08);
 
   /* Fonts ship with the app (src/ui/fonts.ts); the families are variable fonts from @fontsource-variable. */
   --font-display: "Unbounded Variable", "Geist Variable", "Noto Sans SC Variable", sans-serif;

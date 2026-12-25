@@ -24,7 +24,9 @@ export async function exportElementAsPng(element: HTMLElement, fileName: string)
   // foreignObject content must be well-formed XML: no doctype, void elements closed, the stylesheet in CDATA.
   const body = new XMLSerializer().serializeToString(clone);
   const computed = getComputedStyle(element);
-  const bodyTypography = `.export-root{font-family:${computed.fontFamily};color:${computed.color};-webkit-font-smoothing:antialiased;}`;
+  // The image is drawn on its own page, so it needs to be told which theme the screen shows.
+  const scheme = computed.colorScheme === "light dark" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : computed.colorScheme;
+  const bodyTypography = `.export-root{color-scheme:${scheme};font-family:${computed.fontFamily};color:${computed.color};-webkit-font-smoothing:antialiased;}`;
   const styles = `${fonts}\n${css}\n*{box-sizing:border-box;}\n${bodyTypography}`.replace(/]]>/g, "]]]]><![CDATA[>");
   const xhtml = `<div xmlns="http://www.w3.org/1999/xhtml" class="export-root" style="width:${width}px;min-height:${height}px;background:${background};"><style><![CDATA[${styles}]]></style>${body}</div>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%">${xhtml}</foreignObject></svg>`;

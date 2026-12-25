@@ -479,6 +479,18 @@ test("hidden scenario names survive a restart and a backup, and can be brought b
   assert.deepEqual((await loaded(other)).getSnapshot().hiddenScenarios, [], "a backup from before names could be hidden");
 });
 
+test("the chosen theme survives a restart, and a backup", async () => {
+  const fake = fakeBackend();
+  (await loaded(fake)).updatePreferences({ theme: "dark" });
+  const reopened = await loaded(fake);
+  assert.equal(reopened.getSnapshot().preferences.theme, "dark");
+
+  const other = await loaded(fakeBackend());
+  assert.equal(other.getSnapshot().preferences.theme, "light");
+  await other.importBackup!({ name: "backup.json", text: async () => JSON.stringify(reopened.backup!()) } as File);
+  assert.equal(other.getSnapshot().preferences.theme, "dark");
+});
+
 test("manual runs added in the same millisecond keep apart", async () => {
   assert.equal(newManualId([], 5), "manual-5");
   assert.equal(newManualId([{ id: "manual-5" }, { id: "manual-5-2" }], 5), "manual-5-3");

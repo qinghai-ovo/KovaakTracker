@@ -10,12 +10,14 @@ import { DataNotice, SampleDataNotice, StorageWarning } from "./DataNotice.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { useSnapshot, useTrackerData } from "./data.tsx";
 import { useRunNotifications } from "./useRunNotifications.ts";
+import { useTheme } from "./useTheme.ts";
 import { useRoute } from "./router.ts";
 
 export function App() {
   const route = useRoute();
   useRunNotifications(useTrackerData());
   const snapshot = useSnapshot();
+  useTheme(snapshot);
 
   const screen = useMemo(() => {
     switch (route.name) {

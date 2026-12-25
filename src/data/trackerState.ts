@@ -247,6 +247,7 @@ function select(state: TrackerState, ref: TrackedRef): TrackerState {
 
 const STABLE_WINDOWS: StableWindow[] = ["last10", "last20", "week"];
 const POLICIES: SuspiciousPolicy[] = ["ignore", "warn"];
+const THEMES: AppPreferences["theme"][] = ["light", "dark", "system"];
 
 /** Saved plan items; broken entries are dropped and a missing target is 3 runs. */
 export function parsePlan(value: unknown): TodayPlanItem[] {
@@ -279,8 +280,7 @@ export function parsePreferences(value: Partial<Record<keyof AppPreferences, unk
     notifyAfterRun: flag("notifyAfterRun"),
     shortNames: flag("shortNames"),
     showInRank: flag("showInRank"),
-    // The dark theme is not finished; every start is light.
-    theme: "light",
+    theme: THEMES.includes(value.theme as AppPreferences["theme"]) ? (value.theme as AppPreferences["theme"]) : defaultPreferences.theme,
     rankSheet: normalizeDailyReviewTableSettings((value.rankSheet as Partial<DailyReviewTableSettings> | undefined) ?? classicTable),
   };
 }

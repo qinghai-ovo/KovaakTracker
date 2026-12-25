@@ -162,6 +162,7 @@ test("backup round trip restores runs and the new UI's own state", async () => {
   const data = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([statsFile("Smoothbot Arm", 2740, "2026.11.05-19.31.00")]) });
   await data.chooseStatsFolder!();
   data.addToPlan("Smoothbot Arm");
+  data.updatePreferences({ theme: "dark" });
   const backup = JSON.stringify(data.backup!());
 
   const fresh = memoryStorage();
@@ -170,6 +171,7 @@ test("backup round trip restores runs and the new UI's own state", async () => {
   assert.equal(message, "已恢复 1 局成绩");
   assert.equal(restored.getSnapshot().records.length, 1);
   assert.deepEqual(restored.getSnapshot().plan, [{ scenarioName: "Smoothbot Arm", targetRuns: 3 }]);
+  assert.equal(restored.getSnapshot().preferences.theme, "dark");
   await assert.rejects(restored.importBackup!({ text: async () => "{\"hello\":1}" } as File), /不是可识别的备份文件/);
 });
 

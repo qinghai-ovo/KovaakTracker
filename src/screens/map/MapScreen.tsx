@@ -12,7 +12,7 @@ import { Segmented } from "../../ui/Controls.tsx";
 import type { DailyReviewTableSettings } from "../../domain/types.ts";
 import { LegendDot, RankLadder, RankPalette } from "../../ui/RankBars.tsx";
 import { deltaColor, fmtPercent, fmtScore, fmtShortDay, fmtSignedPercent, shortBenchmarkName } from "../../ui/format.ts";
-import { rankStyleAt, type RankStyle } from "../../ui/rankStyle.ts";
+import { rankStyleAt, withAlpha, type RankStyle } from "../../ui/rankStyle.ts";
 import "./map.css";
 
 const VIEWS: Array<{ value: "cards" | "sheet"; label: string }> = [
@@ -54,7 +54,7 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
         </div>
         <div className="legend">
           <span className="legend__item">
-            <LegendDot color="#1F74A6" />
+            <LegendDot color="var(--legend-rank)" />
             段位 = 个人最佳
           </span>
           <span className="legend__item">
@@ -262,7 +262,7 @@ function ScenarioDetail({ scenario, styles, stableLabel, now }: ScenarioDetailPr
 
   return (
     <aside className="card map-detail">
-      <div className="card__glow" aria-hidden="true" style={{ right: -120, top: -160, width: 380, height: 380, background: `radial-gradient(closest-side, ${rankStyle.ink}1F, rgba(255, 255, 255, 0))` }} />
+      <div className="card__glow" aria-hidden="true" style={{ right: -120, top: -160, width: 380, height: 380, background: `radial-gradient(closest-side, ${withAlpha(rankStyle.ink, 0.12)}, rgba(255, 255, 255, 0))` }} />
       <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 8 }}>
         <span className="eyebrow">
           {scenario.category} / {scenario.subcategory}
@@ -321,10 +321,12 @@ function ScenarioDetail({ scenario, styles, stableLabel, now }: ScenarioDetailPr
               status = "已达成";
             }
             return (
-              <div key={`${index}-${threshold}`} className="map-ladder-row" style={{ background: index === scenario.rank.index ? `${style.fill}33` : "transparent" }}>
+              <div key={`${index}-${threshold}`} className="map-ladder-row" style={{ background: index === scenario.rank.index ? withAlpha(style.fill, 0.2) : "transparent" }}>
                 <span className="legend-dot" style={{ width: 8, height: 8, background: style.fill }} />
                 <span style={{ flex: 1, fontSize: 13, color: index <= scenario.rank.index + 1 ? "var(--text)" : "var(--muted)" }}>{style.name}</span>
-                <span className="mono small muted">{threshold}</span>
+                <span className="mono small muted" style={index === scenario.rank.index ? { color: "light-dark(var(--muted), var(--text-2))" } : undefined}>
+                  {threshold}
+                </span>
                 <span style={{ width: 72, textAlign: "right", fontSize: 11, fontWeight: 600, color: statusColor }}>{status}</span>
               </div>
             );

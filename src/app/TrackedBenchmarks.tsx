@@ -249,7 +249,7 @@ function TrackedItem({ entry, summary, dragging, offset, dropBefore, dropAfter, 
             </span>
           ) : null}
         </span>
-        {styles.length ? <RankPalette styles={styles} currentIndex={overall?.index ?? -1} ringGap={entry.active ? "#EEF5F7" : "var(--surface)"} /> : null}
+        {styles.length ? <RankPalette styles={styles} currentIndex={overall?.index ?? -1} ringGap={entry.active ? "var(--surface-active)" : "var(--surface)"} /> : null}
         <span className="bench-card__row">
           <span className="small muted">综合段位</span>
           {overall ? (
