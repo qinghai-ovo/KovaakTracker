@@ -42,7 +42,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   const input = useMemo(() => combinedInput(snapshot, shownSources), [snapshot, shownSources]);
   const stylesByName = useMemo(() => stylesByScenario(shownSources), [shownSources]);
   const view = useMemo(() => journalScreen({ ...input, dayKey: dayParam }), [input, dayParam]);
-  const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "" };
+  const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "", setup: {} };
   const previousDay = [...view.trainingDays].reverse().find((day) => day < view.selectedDay) ?? null;
   const nextDay = view.trainingDays.find((day) => day > view.selectedDay) ?? (view.selectedDay < view.today ? view.today : null);
 

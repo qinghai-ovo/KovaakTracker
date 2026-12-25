@@ -9,7 +9,7 @@ use std::{
 
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{Db, NewRun, Result, RunOverride, RunSource};
 
@@ -96,6 +96,9 @@ pub struct DayEntry {
     /// `{ sleep, energy, warmup }`, any subset.
     pub mood: Value,
     pub note: String,
+    /// The `Setup` fields the player filled in for this day, by name.
+    #[serde(default)]
+    pub setup: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -206,14 +209,16 @@ impl Db {
             )?,
             days: collect(
                 conn,
-                "SELECT day_key, mood, note FROM days ORDER BY day_key",
+                "SELECT day_key, mood, note, setup FROM days ORDER BY day_key",
                 [],
                 |row| {
                     let mood: String = row.get(1)?;
+                    let setup: String = row.get(3)?;
                     Ok(DayEntry {
                         day_key: row.get(0)?,
                         mood: serde_json::from_str(&mood).unwrap_or(Value::Null),
                         note: row.get(2)?,
+                        setup: serde_json::from_str(&setup).unwrap_or_default(),
                     })
                 },
             )?,
@@ -313,7 +318,7 @@ impl Db {
         Ok(())
     }
 
-    /// Saves a training day; a day with no mood and no note is removed.
+    /// Saves a training day; a day with no mood, note or setup is removed.
     pub fn save_day(&self, day: &DayEntry, now: i64) -> Result<()> {
         write_day(&self.conn, day, now)
     }
@@ -568,7 +573,7 @@ fn write_plan(conn: &Connection, items: &[PlanItem]) -> Result<()> {
 
 fn write_day(conn: &Connection, day: &DayEntry, now: i64) -> Result<()> {
     let no_mood = day.mood.as_object().is_none_or(|mood| mood.is_empty());
-    if no_mood && day.note.is_empty() {
+    if no_mood && day.note.is_empty() && day.setup.is_empty() {
         conn.execute("DELETE FROM days WHERE day_key = ?1", [&day.day_key])?;
         return Ok(());
     }
@@ -578,10 +583,17 @@ fn write_day(conn: &Connection, day: &DayEntry, now: i64) -> Result<()> {
         day.mood.to_string()
     };
     conn.execute(
-        "INSERT INTO days (day_key, mood, note, updated_at) VALUES (?1, ?2, ?3, ?4)
+        "INSERT INTO days (day_key, mood, note, setup, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (day_key) DO UPDATE SET
-           mood = excluded.mood, note = excluded.note, updated_at = excluded.updated_at",
-        params![day.day_key, mood, day.note, now],
+           mood = excluded.mood, note = excluded.note, setup = excluded.setup,
+           updated_at = excluded.updated_at",
+        params![
+            day.day_key,
+            mood,
+            day.note,
+            json!(day.setup).to_string(),
+            now
+        ],
     )?;
     Ok(())
 }
@@ -693,7 +705,6 @@ fn write_benchmarks(conn: &Connection, items: &[BenchmarkDifficulty]) -> Result<
 mod tests {
     use super::*;
     use crate::db::{OverrideReason, OverrideStatus};
-    use serde_json::json;
 
     fn manual(identity: &str, score: f64) -> NewRun {
         NewRun {
@@ -823,6 +834,7 @@ mod tests {
             day_key: "2026-11-03".into(),
             mood: json!({ "sleep": "一般" }),
             note: "good day".into(),
+            setup: BTreeMap::new(),
         };
         db.save_day(&day, 2).unwrap();
         db.save_day(
@@ -830,6 +842,7 @@ mod tests {
                 day_key: "2026-11-04".into(),
                 mood: json!({}),
                 note: String::new(),
+                setup: BTreeMap::new(),
             },
             3,
         )
@@ -866,6 +879,45 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM thresholds", [], |row| row.get(0))
             .unwrap();
         assert_eq!(orphans, 0, "thresholds go with their benchmark");
+    }
+
+    #[test]
+    fn a_day_is_kept_for_its_setup_alone_until_that_is_cleared() {
+        let db = Db::open_in_memory().unwrap();
+        let mut day = DayEntry {
+            day_key: "2026-11-03".into(),
+            mood: json!({}),
+            note: String::new(),
+            setup: BTreeMap::from([
+                ("dpi".to_owned(), "800".to_owned()),
+                ("mouse".to_owned(), "朋友的 \"G Pro\"".to_owned()),
+            ]),
+        };
+        db.save_day(&day, 1).unwrap();
+        assert_eq!(db.load_app_data().unwrap().days, vec![day.clone()]);
+
+        day.setup.clear();
+        db.save_day(&day, 2).unwrap();
+        assert!(db.load_app_data().unwrap().days.is_empty());
+    }
+
+    #[test]
+    fn a_restore_takes_days_with_and_without_their_own_setup() {
+        let backup: Restore = serde_json::from_value(json!({
+            "runs": [], "overrides": [], "aliases": [], "benchmarks": null, "tracked": [],
+            "days": [
+                { "dayKey": "2026-11-02", "mood": { "sleep": "好" }, "note": "ok" },
+                { "dayKey": "2026-11-03", "mood": {}, "note": "", "setup": { "dpi": "800" } },
+            ],
+            "plan": [], "setup": null, "settings": {},
+        }))
+        .unwrap();
+        let mut db = Db::open_in_memory().unwrap();
+        db.restore(&backup, 1).unwrap();
+        let days = db.load_app_data().unwrap().days;
+        assert_eq!(days, backup.days);
+        assert!(days[0].setup.is_empty());
+        assert_eq!(days[1].setup["dpi"], "800");
     }
 
     #[test]

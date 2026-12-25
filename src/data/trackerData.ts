@@ -64,6 +64,8 @@ export type MoodKey = "sleep" | "energy" | "warmup";
 export interface DayEntry {
   mood: Partial<Record<MoodKey, string>>;
   note: string;
+  /** Gear of this day, only the fields the player filled in for it. */
+  setup: Partial<SetupProfile>;
 }
 
 export interface FailedImport {

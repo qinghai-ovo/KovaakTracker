@@ -168,8 +168,8 @@ export function createTauriData({
     if (next.days !== previous.days) {
       new Set([...Object.keys(previous.days), ...Object.keys(next.days)]).forEach((dayKey) => {
         const day = next.days[dayKey];
-        // A day with neither a mood nor a note is deleted.
-        if (day !== previous.days[dayKey]) write("day_save", { day: { dayKey, mood: day?.mood ?? {}, note: day?.note ?? "" } });
+        // A day with nothing in it is deleted.
+        if (day !== previous.days[dayKey]) write("day_save", { day: { dayKey, mood: day?.mood ?? {}, note: day?.note ?? "", setup: day?.setup ?? {} } });
       });
     }
   }
