@@ -18,6 +18,46 @@
   --track-empty: #e3e8f0;
   --on-accent: #ffffff;
 
+  /* The same line and accent at other strengths; the number is the light theme's alpha in percent. */
+  --line-6: rgba(15, 22, 38, 0.06);
+  --line-10: rgba(15, 22, 38, 0.1);
+  --line-14: rgba(15, 22, 38, 0.14);
+  --line-16: rgba(15, 22, 38, 0.16);
+  --line-18: rgba(15, 22, 38, 0.18);
+  --line-20: rgba(15, 22, 38, 0.2);
+  --accent-7: rgba(14, 116, 144, 0.07);
+  --accent-10: rgba(14, 116, 144, 0.1);
+  --accent-18: rgba(14, 116, 144, 0.18);
+  --accent-20: rgba(14, 116, 144, 0.2);
+  --accent-40: rgba(14, 116, 144, 0.4);
+  --accent-45: rgba(14, 116, 144, 0.45);
+  --accent-55: rgba(14, 116, 144, 0.55);
+  --shadow-14: rgba(15, 22, 38, 0.14);
+  --shadow-16: rgba(15, 22, 38, 0.16);
+  --shadow-20: rgba(15, 22, 38, 0.2);
+
+  --control: #e9edf3;
+  --control-hover: #dfe4ec;
+  --control-on: #ffffff;
+  --switch-off: #cbd3de;
+  --surface-active: #eef5f7;
+  --tab-hover: rgba(255, 255, 255, 0.6);
+  --warn-tint: #fdf3ec;
+  --warn-soft: rgba(194, 87, 12, 0.1);
+  --warn-line: rgba(194, 87, 12, 0.3);
+  --warn-ink: #9a4508;
+  --sample-tint: #fff7e8;
+  --sample-line: rgba(180, 120, 20, 0.35);
+  --suggestion-ink: #2b4a53;
+  --legend-rank: #1f74a6;
+  --stem-off: rgba(91, 101, 119, 0.35);
+  /* Training calendar, from no training to the longest days. */
+  --heat-0: #e8ecf2;
+  --heat-1: #c6e7ee;
+  --heat-2: #86cedd;
+  --heat-3: #34a3bc;
+  --heat-4: #0e7490;
+
   --role-latest: var(--text);
   --role-today-best: var(--accent);
   --role-pb: #8a5a00;

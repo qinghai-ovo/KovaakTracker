@@ -46,7 +46,7 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
         </div>
         <div className="legend">
           <span className="legend__item">
-            <LegendDot color="#1F74A6" />
+            <LegendDot color="var(--legend-rank)" />
             段位 = 个人最佳
           </span>
           <span className="legend__item">
