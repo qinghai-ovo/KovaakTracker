@@ -6,6 +6,7 @@ import { RankPalette } from "../ui/RankBars.tsx";
 import { rankStyleAt } from "../ui/rankStyle.ts";
 import { useTrackedSummaries, useTrackerData, type TrackedSummary } from "./data.tsx";
 import { routeHref } from "./router.ts";
+import { useAction } from "./useAction.ts";
 
 function moveItem<T>(items: T[], from: number, to: number): T[] {
   const next = [...items];
@@ -50,6 +51,8 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
   const swallowClick = useRef(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [runSync, syncing, syncMessage] = useAction();
+  const syncBenchmark = data.syncBenchmark;
   const tracked = snapshot.tracked;
   const ids = tracked.map((entry) => entry.id);
 
@@ -170,6 +173,8 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
             dropBefore={sorting !== null && dropIndex === index}
             dropAfter={sorting !== null && dropIndex === tracked.length && index === tracked.length - 1}
             canReorder={tracked.length > 1}
+            syncing={syncing}
+            onSync={syncBenchmark ? () => void runSync(() => syncBenchmark()) : undefined}
             onSelect={() => {
               if (!swallowClick.current) data.selectTracked(entry.id);
             }}
@@ -181,6 +186,11 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
           />
         ))}
       </ul>
+      {syncMessage ? (
+        <span className="small" role="status" style={{ color: syncMessage.startsWith("出错") ? "var(--negative)" : "var(--accent)" }}>
+          {syncMessage}
+        </span>
+      ) : null}
     </section>
   );
 }
@@ -193,6 +203,9 @@ interface TrackedItemProps {
   dropBefore: boolean;
   dropAfter: boolean;
   canReorder: boolean;
+  syncing: boolean;
+  /** Fetches the thresholds of every followed difficulty; missing when the source can't sync. */
+  onSync?: () => void;
   onSelect: () => void;
   onKeyDown: (event: KeyboardEvent) => void;
   onPointerDown: (event: PointerEvent<HTMLLIElement>) => void;
@@ -201,7 +214,7 @@ interface TrackedItemProps {
   onPointerCancel: (event: PointerEvent<HTMLLIElement>) => void;
 }
 
-function TrackedItem({ entry, summary, dragging, offset, dropBefore, dropAfter, canReorder, onSelect, onKeyDown, ...pointer }: TrackedItemProps) {
+function TrackedItem({ entry, summary, dragging, offset, dropBefore, dropAfter, canReorder, syncing, onSync, onSelect, onKeyDown, ...pointer }: TrackedItemProps) {
   const styles = summary?.styles ?? [];
   const overall = summary?.overall ?? null;
   const ink = overall ? rankStyleAt(styles, overall.index).ink : "var(--faint)";
@@ -246,13 +259,24 @@ function TrackedItem({ entry, summary, dragging, offset, dropBefore, dropAfter, 
                 {overall.index + 1} / {styles.length}
               </span>
             </span>
-          ) : (
+          ) : onSync ? null : (
             <span className="small faint" style={{ marginLeft: "auto" }}>
               段位线未同步
             </span>
           )}
         </span>
       </button>
+      {!overall && onSync ? (
+        <button type="button" className="bench-card__sync" disabled={syncing} title="从 EVXL 和 KovaaK 读取场景与段位线" onPointerDown={(event) => event.stopPropagation()} onClick={onSync}>
+          {syncing ? (
+            "同步中…"
+          ) : (
+            <>
+              段位线未同步 · <span className="bench-card__sync-action">点击同步</span>
+            </>
+          )}
+        </button>
+      ) : null}
     </li>
   );
 }
