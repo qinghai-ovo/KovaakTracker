@@ -209,3 +209,13 @@ export function journalScreen(input: JournalInput): JournalView {
     lastRunAt: dates[dates.length - 1] ?? null,
   };
 }
+
+/**
+ * A day's timeline narrowed to one scenario. `scenarios` are the ones played that day, first played first;
+ * `shown` is null (the whole day) when the chosen one isn't among them.
+ */
+export function filterTimeline(blocks: JournalBlock[], chosen: string | null): { scenarios: string[]; shown: string | null; blocks: JournalBlock[] } {
+  const scenarios = [...new Set(blocks.map((block) => block.scenarioName))];
+  const shown = scenarios.find((name) => name === chosen) ?? null;
+  return { scenarios, shown, blocks: shown === null ? blocks : blocks.filter((block) => block.scenarioName === shown) };
+}
