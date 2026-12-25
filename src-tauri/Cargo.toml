@@ -1,6 +1,5 @@
 [package]
 name = "kovaak-tracker"
-version = "0.1.0"
 description = "Track KovaaK's benchmark progress from your local stats folder"
 authors = ["qinghai"]
 license = ""
