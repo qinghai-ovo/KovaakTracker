@@ -10,7 +10,7 @@ import { normalizeRecordExclusions, normalizeState } from "../services/storage.t
 import { benchmarkFallback } from "./benchmarkFallback.ts";
 import { parseAppStore, stateFromLegacy } from "./legacyState.ts";
 import type { AppPreferences, DayEntry, RestoreReport } from "./trackerData.ts";
-import { activeRef, DEFAULT_SELECTED, followedRefs, isEmptyDay, parsePlan, parsePreferences, parseSettings, type TrackerState } from "./trackerState.ts";
+import { activeRef, DEFAULT_SELECTED, followedRefs, isEmptyDay, parseHiddenScenarios, parsePlan, parsePreferences, parseSettings, type TrackerState } from "./trackerState.ts";
 
 export type RunSource = "file" | "manual" | "legacy";
 
@@ -110,6 +110,7 @@ export const SETTING = {
   dayStartHour: "rules.dayStartHour",
   stableWindow: "rules.stableWindow",
   suspicious: "rules.suspicious",
+  hiddenScenarios: "scenarios.hidden",
   notifyAfterRun: "notify.afterRun",
   shortNames: "appearance.shortNames",
   showInRank: "appearance.showInRank",
@@ -285,6 +286,7 @@ export function stateFromData(data: AppData): { state: TrackerState; lastRunId: 
     manualRuns,
     exclusions: normalizeRecordExclusions(Object.fromEntries(data.overrides.map((item) => [item.identity, exclusionFromOverride(item)]))),
     aliases: Object.fromEntries(data.aliases.map((alias) => [alias.rawName, alias.scenarioName])),
+    hiddenScenarios: parseHiddenScenarios(settings[SETTING.hiddenScenarios]),
     plan: parsePlan(data.plan),
     settings: parseSettings({ dayStartHour: settings[SETTING.dayStartHour], stableWindow: settings[SETTING.stableWindow], suspiciousPolicy: settings[SETTING.suspicious] }),
     preferences: parsePreferences({
@@ -373,6 +375,7 @@ export function restoreFromBackup(parsed: Partial<AppState> & { newUi?: unknown 
     setup: state.setup,
     settings: {
       ...settingRows(state.settings, state.preferences),
+      [SETTING.hiddenScenarios]: state.hiddenScenarios,
       ...(state.syncedAt ? { [SETTING.syncedAt]: state.syncedAt } : {}),
     },
   };

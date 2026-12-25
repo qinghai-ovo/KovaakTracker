@@ -61,6 +61,22 @@ test("data: a match is suggested only when the names differ by a leading VT or a
   assert.deepEqual(suggestions(["Pasu Easy", "Pasu Hard"], ["VT Pasu"]), { "VT Pasu": null }, "two scenarios fit");
 });
 
+test("data: a hidden scenario name is marked in the unmatched list and changes nothing else", () => {
+  const { scenarios, records } = todayFixture();
+  const input = { scenarios, rankColors, records: [...records, ...unmatchedRecords()], exclusions: {}, aliases: {} };
+  const shown = dataScreen(input);
+  const view = dataScreen({ ...input, hiddenScenarios: ["1wall6targets TE", "Smoothbot Arm", "never played"] });
+  assert.deepEqual(view.unmatched.map((item) => [item.rawName, item.count, item.hidden]), [
+    ["VT Smoothbot Arm Easy", 6, false],
+    ["1wall6targets TE", 5, true],
+    ["Pasu Angelic", 4, false],
+    ["Tile Frenzy 180", 3, false],
+  ]);
+  assert.deepEqual(view.totals, shown.totals);
+  assert.deepEqual(view.counts, shown.counts);
+  assert.deepEqual(view.records, shown.records);
+});
+
 test("data: a confirmed alias makes runs count toward the scenario", () => {
   const { scenarios, records } = todayFixture();
   const extra = unmatchedRecords();

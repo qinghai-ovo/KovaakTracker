@@ -90,6 +90,8 @@ export interface TrackerSnapshot {
   records: ScoreRecord[];
   exclusions: Record<string, RecordExclusion>;
   aliases: ScenarioAliases;
+  /** Raw scenario names the player hid from the Data screen's unmatched list; their runs stay. */
+  hiddenScenarios: string[];
   plan: TodayPlanItem[];
   settings: ScreenSettings;
   preferences: AppPreferences;
@@ -152,6 +154,8 @@ export interface TrackerData {
   deleteManualRun(id: string): void;
   /** Count runs recorded under `rawName` toward a benchmark scenario. */
   confirmAlias(rawName: string, scenarioName: string): void;
+  /** Hide a raw scenario name from the unmatched list, or bring it back. */
+  setScenarioHidden(rawName: string, hidden: boolean): void;
 
   addToPlan(scenarioName: string, targetRuns?: number): void;
   updateSettings(patch: Partial<ScreenSettings>): void;

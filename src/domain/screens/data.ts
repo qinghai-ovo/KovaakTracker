@@ -40,6 +40,8 @@ export interface UnmatchedScenarioView {
   count: number;
   /** The benchmark scenario the name very likely means, if any. */
   suggestion: string | null;
+  /** The player hid the name from the list; its runs are counted as before. */
+  hidden: boolean;
 }
 
 export interface DataView {
@@ -56,6 +58,8 @@ export interface DataInput {
   records: ScoreRecord[];
   exclusions: Record<string, RecordExclusion>;
   aliases: ScenarioAliases;
+  /** Raw names hidden from the unmatched list. */
+  hiddenScenarios?: string[];
   settings?: Partial<ScreenSettings>;
 }
 
@@ -114,8 +118,9 @@ export function dataScreen(input: DataInput): DataView {
   unmatchedGroups.forEach((records) => pushGroup(null, records));
   views.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+  const hidden = new Set(input.hiddenScenarios);
   const unmatched = [...unmatchedGroups]
-    .map(([rawName, records]) => ({ rawName, count: records.length, suggestion: suggestScenarioName(rawName, input.scenarios) }))
+    .map(([rawName, records]) => ({ rawName, count: records.length, suggestion: suggestScenarioName(rawName, input.scenarios), hidden: hidden.has(rawName) }))
     .sort((a, b) => b.count - a.count);
   const unmatchedCount = unmatched.reduce((sum, item) => sum + item.count, 0);
 
