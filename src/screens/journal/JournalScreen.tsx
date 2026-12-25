@@ -36,7 +36,7 @@ const MODES: Array<{ value: "day" | "week"; label: string }> = [
 /** With more scenarios than this, a list to pick from replaces the buttons: they would push the timeline off a phone's screen. */
 const MAX_SCENARIO_BUTTONS = 6;
 
-const HEAT = ["#E8ECF2", "#C6E7EE", "#86CEDD", "#34A3BC", "#0E7490"];
+const HEAT = ["var(--heat-0)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"];
 
 function heatColor(minutes: number): string {
   if (!minutes) return HEAT[0];
@@ -286,6 +286,7 @@ function TimelineBlock({ block, styles }: { block: JournalBlock; styles: RankSty
           </span>
           {block.personalBestGain !== null ? <span className="tag tag--pb">PB +{fmtScore(block.personalBestGain)}</span> : null}
           {block.suspiciousIgnored ? <span className="tag">{block.suspiciousIgnored} 局可疑 · 已忽略</span> : null}
+          {block.restartedRuns ? <span className="tag">{block.restartedRuns} 局中途重开 · 已忽略</span> : null}
         </div>
         <div className="timeline__scores mono">
           {block.runs.map((run, index) => (

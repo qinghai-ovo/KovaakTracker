@@ -105,6 +105,44 @@ test("choosing the stats folder imports runs into the record store", async () =>
   assert.equal(data.getSnapshot().records.length, 2, "re-reading never duplicates runs");
 });
 
+test("reading every file again marks restarted runs imported before, without touching the player's choices", async () => {
+  const restarted = (score: number, time: string): CsvReadableFile => {
+    const file = statsFile("Smoothbot Arm", score, `2026.11.05-${time.replaceAll(":", ".")}`);
+    return { ...file, text: async () => `${await file.text()}\nChallenge Start:,${time}.612\n` };
+  };
+  const files = [statsFile("Smoothbot Arm", 2740, "2026.11.05-19.31.00"), restarted(310, "19:35:00"), restarted(420, "19:36:00")];
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(savedState()) });
+  const recordStore = memoryRecordStore();
+  const start = () => createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder(files), recordStore });
+  await start().chooseStatsFolder!();
+  // As an older version stored them.
+  await recordStore.replaceAll((await recordStore.loadAll()).map(({ restarted: _mark, ...run }) => run));
+
+  const data = start();
+  await settle(data);
+  const marks = (source: typeof data) => source.getSnapshot().records.map((run) => [run.score, run.restarted ?? false]);
+  data.toggleRunCounted(data.getSnapshot().records[2], false);
+  data.addManualRun({ scenario: "Smoothbot Arm", score: 2500, date: "2026-11-05T20:00:00", note: "warm-up" });
+  const before = data.getSnapshot();
+  await data.rescanStatsFolder!();
+  assert.deepEqual(marks(data).map(([, mark]) => mark), [false, false, false, false], "an ordinary scan reads new files only");
+
+  assert.match(await data.rescanStatsFolder!({ full: true }), /读取 3 个文件 · 新增 0 局/);
+  const expected = [[2740, false], [310, true], [420, true], [2500, false]];
+  assert.deepEqual(marks(data), expected);
+  assert.deepEqual(data.getSnapshot().records.map((run) => run.id), before.records.map((run) => run.id));
+  assert.deepEqual(data.getSnapshot().exclusions, before.exclusions);
+
+  const reopened = start();
+  await settle(reopened);
+  assert.deepEqual(marks(reopened), expected, "after a reload");
+  const backup = JSON.stringify(reopened.backup!());
+  const other = createBrowserData({ storage: memoryStorage(), clock, watch: false, folderApi: fakeFolder([]), recordStore: memoryRecordStore() });
+  await other.importBackup!({ text: async () => backup } as File);
+  assert.deepEqual(marks(other), expected, "from a backup");
+  assert.deepEqual(JSON.parse(JSON.stringify(other.getSnapshot().exclusions)), before.exclusions, "only the player's choice is one");
+});
+
 test("a folder pick that comes back empty points to Chrome/Edge and changes nothing", async () => {
   const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(savedState()) });
   const folder = fakeFolder([statsFile("Smoothbot Arm", 2740, "2026.11.05-19.31.00")]);
@@ -124,6 +162,7 @@ test("backup round trip restores runs and the new UI's own state", async () => {
   const data = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([statsFile("Smoothbot Arm", 2740, "2026.11.05-19.31.00")]) });
   await data.chooseStatsFolder!();
   data.addToPlan("Smoothbot Arm");
+  data.updatePreferences({ theme: "dark" });
   const backup = JSON.stringify(data.backup!());
 
   const fresh = memoryStorage();
@@ -132,6 +171,7 @@ test("backup round trip restores runs and the new UI's own state", async () => {
   assert.equal(message, "已恢复 1 局成绩");
   assert.equal(restored.getSnapshot().records.length, 1);
   assert.deepEqual(restored.getSnapshot().plan, [{ scenarioName: "Smoothbot Arm", targetRuns: 3 }]);
+  assert.equal(restored.getSnapshot().preferences.theme, "dark");
   await assert.rejects(restored.importBackup!({ text: async () => "{\"hello\":1}" } as File), /不是可识别的备份文件/);
 });
 

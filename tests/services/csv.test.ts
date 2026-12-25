@@ -33,3 +33,23 @@ test("a scenario named '… - Challenge' counts toward the benchmark scenario", 
   assert.equal(status.dateSource, "fallback", "no time in the name or the file: the file's modified time");
   assert.equal(record?.date, new Date(lastModified).toISOString());
 });
+
+/** A stats file as KovaaK writes it: the kill table first, then `Name:,value` rows. */
+const kovaakCsv = (start: string) => `Kill #,Timestamp,Bot\n1,19:30:02.861,target\n\nScore:,42.0\nScenario:,VT Smoothbot\n${start}DPI:,1600\n`;
+const restarted = (start: string, stamp: string) => parseKovaakCsvWithStatus(kovaakCsv(start), `VT Smoothbot - Challenge${stamp}.csv`, new Date(2026, 10, 3, 19, 30, 2).getTime()).record!.restarted;
+
+test("a file whose Challenge Start is the time it was saved is a run restarted before the end", () => {
+  assert.equal(restarted("Challenge Start:,19:30:02.551\n", " - 2026.11.03-19.30.02 Stats"), true);
+  assert.equal(restarted("Challenge Start:,19:30:02.551\n", " - 2026.11.03-19.30.04 Stats"), true, "up to 2 s apart");
+  assert.equal(restarted("Challenge Start:,00:00:00.551\n", " - 2026.11.03-23.59.59 Stats"), true, "midnight in between");
+});
+
+test("a full run is not marked as restarted, nor is a file that cannot say", () => {
+  assert.equal(restarted("Challenge Start:,19:29:02.551\n", " - 2026.11.03-19.30.02 Stats"), undefined);
+  assert.equal(restarted("Challenge Start:,19:30:02.551\n", " - 2026.11.03-19.30.05 Stats"), undefined, "over 2 s apart");
+  assert.equal(restarted("Challenge Start:,23:59:30.551\n", " - 2026.11.04-00.00.30 Stats"), undefined, "a run over midnight");
+  assert.equal(restarted("", " - 2026.11.03-19.30.02 Stats"), undefined, "no Challenge Start");
+  assert.equal(restarted("Challenge Start:,soon\n", " - 2026.11.03-19.30.02 Stats"), undefined);
+  assert.equal(restarted("Challenge Start:,2026-11-03T19:30:02\n", " - 2026.11.03-19.30.02 Stats"), undefined, "a date is not a time of day");
+  assert.equal(restarted("Challenge Start:,19:30:02.551\n", ""), undefined, "the time is not from the file name");
+});

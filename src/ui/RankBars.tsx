@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { rankSegmentFill } from "../domain/rank.ts";
-import { withAlpha, type RankStyle } from "./rankStyle.ts";
+import { UNRANKED_FILL, withAlpha, type RankStyle } from "./rankStyle.ts";
 
 interface RankLadderProps {
   thresholds: number[];
@@ -25,7 +25,7 @@ export function RankLadder({ thresholds, styles, score, stableProgress, currentI
             key={`${index}-${threshold}`}
             className={index === currentIndex ? "rank-ladder__seg is-current" : "rank-ladder__seg"}
             title={index === currentIndex ? `最高段位：${style?.name ?? ""}` : undefined}
-            style={{ background: withAlpha(style?.fill ?? "#E3E8F0", 0.25), "--ring": style?.ink ?? "var(--muted)" } as CSSProperties}
+            style={{ background: withAlpha(style?.fill ?? UNRANKED_FILL, 0.25), "--ring": style?.ink ?? "var(--muted)" } as CSSProperties}
           >
             <span className="rank-ladder__fill" style={{ width: `${fill}%`, background: style?.fill }} />
           </span>

@@ -11,6 +11,7 @@ import { DataNotice, SampleDataNotice, StorageWarning } from "./DataNotice.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { useSnapshot, useTrackerData } from "./data.tsx";
 import { useRunNotifications } from "./useRunNotifications.ts";
+import { useTheme } from "./useTheme.ts";
 import { useRoute } from "./router.ts";
 import { usePageFocus } from "./usePageFocus.ts";
 
@@ -27,6 +28,7 @@ export function App() {
   usePageFocus(main, route.name);
   useRunNotifications(useTrackerData());
   const snapshot = useSnapshot();
+  useTheme(snapshot);
 
   const screen = useMemo(() => {
     switch (route.name) {

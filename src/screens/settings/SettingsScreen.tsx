@@ -164,7 +164,7 @@ export function SettingsScreen() {
               onChange={(stableWindow) => data.updateSettings({ stableWindow })}
             />
           </SettingRow>
-          <SettingRow label="可疑成绩" help="低于近期 30 局中位数一半的成绩；0 分成绩总是忽略">
+          <SettingRow label="可疑成绩" help="低于近期 30 局中位数一半的成绩；0 分和中途重开的成绩不管选哪个都忽略">
             <Segmented<SuspiciousPolicy>
               label="可疑成绩"
               value={settings.suspiciousPolicy}
@@ -196,8 +196,8 @@ export function SettingsScreen() {
               value={preferences.theme}
               options={[
                 { value: "light", label: "浅色" },
-                { value: "dark", label: "深色", disabled: true, title: "深色主题稍后提供" },
-                { value: "system", label: "跟随系统", disabled: true, title: "深色主题稍后提供" },
+                { value: "dark", label: "深色" },
+                { value: "system", label: "跟随系统" },
               ]}
               onChange={(theme) => data.updatePreferences({ theme })}
             />

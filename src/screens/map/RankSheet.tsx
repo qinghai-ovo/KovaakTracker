@@ -182,7 +182,7 @@ function SheetRow({ row, styles, look, firstOfCategory, firstOfSub }: { row: Ran
             const rank = rankStyleAt(styles, index);
             return (
               <span key={index} className="rank-sheet__cell" style={look.shadeRankCells ? { background: withAlpha(rank.fill, 0.22) } : undefined} title={`${rank.name} ${threshold}`}>
-                <span className="rank-sheet__fill" style={{ width: `${row.fills[index]}%`, background: rank.fill }} />
+                <span className="rank-sheet__fill" style={{ width: `${row.fills[index]}%`, background: rank.cell }} />
                 <span className="rank-sheet__value">{threshold}</span>
               </span>
             );

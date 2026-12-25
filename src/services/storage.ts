@@ -51,7 +51,7 @@ export function normalizeRecordExclusions(value: Record<string, Partial<RecordEx
   const source = value || {};
   return Object.fromEntries(
     Object.entries(source)
-      .filter(([, item]) => item?.recordKey && (item.status === "excluded" || item.status === "suspicious" || item.status === "kept"))
+      .filter(([, item]) => item?.recordKey && item.reason !== "restarted" && (item.status === "excluded" || item.status === "suspicious" || item.status === "kept"))
       .map(([key, item]) => [
         key,
         {

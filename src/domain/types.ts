@@ -8,6 +8,8 @@ export interface ScoreRecord {
   date: string;
   note?: string;
   source?: RecordSource;
+  /** The player restarted the run before its end, so the score is of a part of it. */
+  restarted?: boolean;
   metadata?: CsvMetadata;
 }
 
@@ -24,7 +26,8 @@ export interface RecordExclusion {
   recordKey: string;
   /** excluded: left out; suspicious: flagged by the low-score rule; kept: the user confirmed a flagged run is valid. */
   status: "excluded" | "suspicious" | "kept";
-  reason: "zero-score" | "low-vs-median" | "manual";
+  /** `restarted` always follows from the run's own mark, so a saved one is dropped (storage.ts). */
+  reason: "zero-score" | "low-vs-median" | "restarted" | "manual";
   note?: string;
   updatedAt: string;
 }

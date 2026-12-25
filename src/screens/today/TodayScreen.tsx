@@ -772,7 +772,7 @@ function RunsCard({ scenario, styles, onToggle }: { scenario: TodayScenarioView;
                   onClick={() => onToggle(run)}
                   aria-label={`第 ${index + 1} 局，${run.score} 分，${run.counts ? "点击忽略" : "已忽略，点击恢复"}`}
                 >
-                  <span className="runs-chart__stem" style={{ height: `${pos(run.score)}%`, background: run.counts ? color : "rgba(91, 101, 119, 0.35)" }} />
+                  <span className="runs-chart__stem" style={{ height: `${pos(run.score)}%`, background: run.counts ? color : "var(--stem-off)" }} />
                   <span
                     className={run.key === latestKey ? "runs-chart__dot is-latest" : "runs-chart__dot"}
                     style={{
@@ -820,7 +820,7 @@ function SuggestionCard({ scenario, styles, bench, onPick }: { scenario: TodaySc
       <span className="display" style={{ fontSize: 18 }}>
         {scenario.name}
       </span>
-      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--suggestion-ink, #2B4A53)" }}>
+      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--suggestion-ink)" }}>
         <span style={{ color: style.ink, fontWeight: 600 }}>{scenario.rank.name}</span>
         {scenario.rank.index >= 0 ? <span className="in-rank"> 段内 {fmtPercent(scenario.rank.inRank)}</span> : null}，
         {scenario.runs.length ? "是这个 benchmark 里段位最低的场景。" : "今天还没练，是还没练的场景里段位最低的。"}

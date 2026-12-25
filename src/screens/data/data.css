@@ -22,9 +22,9 @@
 .data-table .btn-link:disabled { color: var(--faint); cursor: not-allowed; }
 
 .status { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-.status--pb { background: rgba(14, 116, 144, 0.1); color: var(--accent); }
-.status--warn { background: rgba(194, 87, 12, 0.1); color: #9a4508; }
-.status--off { background: #e9edf3; color: var(--text-2); }
+.status--pb { background: var(--accent-10); color: var(--accent); }
+.status--warn { background: var(--warn-soft); color: var(--warn-ink); }
+.status--off { background: var(--control); color: var(--text-2); }
 
 .data-form { gap: 12px; padding: 20px 22px; }
 .data-form__row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }

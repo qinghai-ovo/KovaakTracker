@@ -35,6 +35,7 @@ pub struct StoredRun {
     pub played_at: i64,
     pub played_local: String,
     pub source_file: Option<String>,
+    pub restarted: bool,
     pub sensitivity: Option<f64>,
     pub fov: Option<f64>,
     pub dpi: Option<f64>,
@@ -141,7 +142,8 @@ pub struct AppData {
 
 /// A backup to restore. The player's decisions, plan, log, setup, followed benchmarks and the
 /// given settings replace what's stored; manual runs replace the stored manual runs; other runs
-/// are added unless already stored, so runs imported from the stats folder stay.
+/// are added unless already stored, so runs imported from the stats folder stay (and only gain a
+/// `restarted` mark).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Restore {
@@ -158,7 +160,7 @@ pub struct Restore {
 }
 
 const RUN_COLUMNS: &str = "id, identity, source, scenario_raw, score, played_at, played_local,
-    source_file, sensitivity, fov, dpi, note";
+    source_file, restarted, sensitivity, fov, dpi, note";
 
 fn stored_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredRun> {
     Ok(StoredRun {
@@ -170,10 +172,11 @@ fn stored_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredRun> {
         played_at: row.get(5)?,
         played_local: row.get(6)?,
         source_file: row.get(7)?,
-        sensitivity: row.get(8)?,
-        fov: row.get(9)?,
-        dpi: row.get(10)?,
-        note: row.get(11)?,
+        restarted: row.get(8)?,
+        sensitivity: row.get(9)?,
+        fov: row.get(10)?,
+        dpi: row.get(11)?,
+        note: row.get(12)?,
     })
 }
 
@@ -410,8 +413,12 @@ impl Db {
         {
             let mut insert = tx.prepare_cached(
                 "INSERT OR IGNORE INTO runs (identity, source, scenario_raw, score, played_at, played_local,
-                   source_file, sensitivity, fov, dpi, note, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                   source_file, restarted, sensitivity, fov, dpi, note, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            )?;
+            // A backup from before the mark says nothing about it, so it never takes one away.
+            let mut mark = tx.prepare_cached(
+                "UPDATE runs SET restarted = 1 WHERE identity = ?1 AND source <> 'manual'",
             )?;
             for run in &backup.runs {
                 added += insert.execute(params![
@@ -422,12 +429,16 @@ impl Db {
                     run.played_at,
                     run.played_local,
                     run.source_file,
+                    run.restarted,
                     run.sensitivity,
                     run.fov,
                     run.dpi,
                     run.note,
                     now,
                 ])?;
+                if run.restarted {
+                    mark.execute([&run.identity])?;
+                }
             }
             let mut set_override = tx.prepare_cached(
                 "INSERT OR REPLACE INTO run_overrides (identity, status, reason, note, updated_at)
@@ -715,6 +726,7 @@ mod tests {
             played_at: 1_793_701_862_000,
             played_local: "2026-11-03T19:31:02".into(),
             source_file: None,
+            restarted: false,
             sensitivity: None,
             fov: None,
             dpi: None,
@@ -990,6 +1002,39 @@ mod tests {
             1,
             "a backup without benchmarks keeps the stored ones"
         );
+    }
+
+    #[test]
+    fn a_restore_brings_restart_marks_in_and_never_takes_one_away() {
+        let backup = |marks: [bool; 3]| Restore {
+            runs: ["csv:a", "csv:b", "csv:c"]
+                .into_iter()
+                .zip(marks)
+                .map(|(identity, restarted)| NewRun {
+                    source: RunSource::Legacy,
+                    restarted,
+                    ..file_run(identity)
+                })
+                .collect(),
+            overrides: vec![],
+            aliases: vec![],
+            benchmarks: None,
+            tracked: vec![],
+            days: vec![],
+            plan: vec![],
+            setup: None,
+            settings: BTreeMap::new(),
+        };
+        let mut db = Db::open_in_memory().unwrap();
+        db.insert_runs(&[file_run("csv:a")], 1).unwrap();
+        let marks = |db: &Db| {
+            let runs = db.runs_after(0).unwrap();
+            runs.iter().map(|run| run.restarted).collect::<Vec<_>>()
+        };
+        assert_eq!(db.restore(&backup([true, true, false]), 2).unwrap(), 2);
+        assert_eq!(marks(&db), [true, true, false]);
+        db.restore(&backup([false; 3]), 3).unwrap();
+        assert_eq!(marks(&db), [true, true, false], "a backup without marks");
     }
 
     #[test]
