@@ -97,6 +97,6 @@
 .rank-sheet__cell:first-child { border-top-left-radius: var(--sheet-outer, 8px); border-bottom-left-radius: var(--sheet-outer, 8px); }
 .rank-sheet__cell:last-child { border-top-right-radius: var(--sheet-outer, 8px); border-bottom-right-radius: var(--sheet-outer, 8px); }
 .rank-sheet__fill { position: absolute; top: 0; bottom: 0; left: 0; }
-.rank-sheet__value { position: relative; display: block; text-align: center; line-height: calc(var(--cell-h) * var(--sheet-scale, 1)); font-family: var(--font-mono); font-size: 0.72em; color: var(--text-2); transform: skewX(calc(var(--sheet-skew, 0deg) * -1)); }
+.rank-sheet__value { position: relative; display: block; text-align: center; line-height: calc(var(--cell-h) * var(--sheet-scale, 1)); font-family: var(--font-mono); font-size: 0.72em; color: light-dark(var(--text-2), var(--text)); transform: skewX(calc(var(--sheet-skew, 0deg) * -1)); }
 .rank-sheet__bar { grid-column: 1 / -1; position: relative; display: block; height: calc(var(--cell-h) * var(--sheet-scale, 1)); overflow: hidden; border-radius: var(--sheet-outer, 8px); background: var(--track-empty); transform: skewX(var(--sheet-skew, 0deg)); }
 .rank-sheet__bar span { position: absolute; top: 0; bottom: 0; left: 0; }
