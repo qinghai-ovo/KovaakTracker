@@ -1,7 +1,7 @@
 .journal-daynav { display: flex; align-items: center; gap: 8px; }
 .journal-daynav__btn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--text-2); }
 .journal-daynav__btn:hover:not([aria-disabled="true"]) { background: var(--surface); }
-.journal-daynav__btn[aria-disabled="true"] { color: var(--faint); opacity: 0.4; cursor: default; }
+.journal-daynav__btn[aria-disabled="true"] { color: var(--faint); opacity: 0.5; cursor: default; }
 
 .journal-heatmap { padding: 20px 24px; gap: 12px; }
 .heatmap { display: flex; gap: 5px; overflow-x: auto; padding: 4px 2px; }
