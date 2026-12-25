@@ -6,6 +6,14 @@
 .map-grid { flex: 999 1 600px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 28px; }
 .map-category { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .map-category__head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line-strong); }
+/* The padding makes the press area taller than the heading without moving it. */
+.map-category__fold { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin: -6px -8px; border-radius: 8px; }
+.map-category__fold:hover { color: var(--text); }
+.map-category__fold:focus-visible { outline-offset: -2px; }
+.map-category__fold svg { flex: none; color: var(--faint); transition: transform 0.15s; }
+.map-category__fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.map-category__scenarios { display: flex; flex-direction: column; gap: 14px; }
+.map-category__scenarios[hidden] { display: none; }
 
 .map-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; margin: 0 -10px; border-radius: 10px; }
 .map-row:hover { background: var(--surface-muted); }

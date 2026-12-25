@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import type { StableWindow } from "../../domain/metrics.ts";
 import { trainingWeekRange } from "../../domain/day.ts";
 import { sameScenario } from "../../domain/scenario.ts";
@@ -28,12 +28,20 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
   const styles = useRankStyles(snapshot);
   const view = useMapView(input);
   const rows = view.categories.flatMap((category) => category.subcategories.flatMap((sub) => sub.scenarios));
-  const selected = rows.find((row) => selectedName && sameScenario(row.name, selectedName)) ?? view.insights.closestRankUp ?? rows[0];
+  const linked = rows.find((row) => selectedName && sameScenario(row.name, selectedName));
+  const selected = linked ?? view.insights.closestRankUp ?? rows[0];
   const week = trainingWeekRange(snapshot.now, snapshot.settings.dayStartHour);
   const stableLabel = STABLE_LABEL[snapshot.settings.stableWindow];
   const data = useTrackerData();
   const [mode, setMode] = useState<"cards" | "sheet">("cards");
+  const [folded, setFolded] = useState<string[]>([]);
   const saveLook = useCallback((rankSheet: DailyReviewTableSettings) => data.updatePreferences({ rankSheet }), [data]);
+  const toggleFolded = (name: string) => setFolded((names) => (names.includes(name) ? names.filter((item) => item !== name) : [...names, name]));
+
+  // Arriving at a scenario by link opens its category; the player can fold it again and keep the scenario selected.
+  useEffect(() => {
+    if (linked) setFolded((names) => names.filter((name) => name !== linked.category));
+  }, [selectedName]);
 
   return (
     <>
@@ -74,7 +82,14 @@ export function MapScreen({ selectedName }: { selectedName: string | null }) {
       <div className="map-layout">
         <div className="map-grid">
           {view.categories.map((category) => (
-            <CategoryColumn key={category.name} category={category} styles={styles} selected={selected?.name ?? null} />
+            <CategoryColumn
+              key={category.name}
+              category={category}
+              styles={styles}
+              selected={selected?.name ?? null}
+              folded={folded.includes(category.name)}
+              onToggle={() => toggleFolded(category.name)}
+            />
           ))}
         </div>
         {selected ? (
@@ -139,13 +154,29 @@ function Insights({ view, styles }: { view: ReturnType<typeof useMapView>; style
   );
 }
 
-function CategoryColumn({ category, styles, selected }: { category: MapCategoryView; styles: RankStyle[]; selected: string | null }) {
+interface CategoryColumnProps {
+  category: MapCategoryView;
+  styles: RankStyle[];
+  selected: string | null;
+  folded: boolean;
+  onToggle: () => void;
+}
+
+function CategoryColumn({ category, styles, selected, folded, onToggle }: CategoryColumnProps) {
   const rankStyle = rankStyleAt(styles, category.rank.index);
+  const listId = useId();
   return (
     <section className="map-category">
       <div className="map-category__head">
         <div className="nav__row">
-          <h2 style={{ fontSize: 14, fontWeight: 600, color: "var(--text-2)" }}>{category.name}</h2>
+          <h2 style={{ fontSize: 14, fontWeight: 600, color: "var(--text-2)" }}>
+            <button type="button" className="map-category__fold" aria-expanded={!folded} aria-controls={listId} title={folded ? "展开场景" : "收起场景"} onClick={onToggle}>
+              {category.name}
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          </h2>
           <span className="mono small" style={{ color: deltaColor(category.deltaPercent) }}>
             {category.deltaPercent === null ? "本周未练" : fmtSignedPercent(category.deltaPercent)}
           </span>
@@ -163,16 +194,18 @@ function CategoryColumn({ category, styles, selected }: { category: MapCategoryV
           {category.scenarioCount} 个场景 · 本周练了 {category.trainedCount} 个 · {category.weekRuns} 局
         </span>
       </div>
-      {category.subcategories.map((sub) => (
-        <div key={sub.name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="mono faint" style={{ fontSize: 10, letterSpacing: "0.16em", textTransform: "uppercase" }}>
-            {sub.name}
-          </span>
-          {sub.scenarios.map((scenario) => (
-            <ScenarioRow key={scenario.name} scenario={scenario} styles={styles} selected={scenario.name === selected} />
-          ))}
-        </div>
-      ))}
+      <div id={listId} className="map-category__scenarios" hidden={folded}>
+        {category.subcategories.map((sub) => (
+          <div key={sub.name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span className="mono faint" style={{ fontSize: 10, letterSpacing: "0.16em", textTransform: "uppercase" }}>
+              {sub.name}
+            </span>
+            {sub.scenarios.map((scenario) => (
+              <ScenarioRow key={scenario.name} scenario={scenario} styles={styles} selected={scenario.name === selected} />
+            ))}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
