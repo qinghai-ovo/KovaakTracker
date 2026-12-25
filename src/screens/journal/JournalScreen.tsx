@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { csvSetup, daySetupValue, filterTimeline, journalScreen, type HeatCell, type JournalBlock, type SetupSource } from "../../domain/screens/journal.ts";
 import type { SetupProfile } from "../../domain/types.ts";
 import type { MoodKey, TrackerSnapshot } from "../../data/trackerData.ts";
@@ -170,16 +170,31 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   );
 }
 
+/** Days an arrow key moves by: a column is a week. */
+const ARROW_DAYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+
 function Heatmap({ weeks, selected }: { weeks: HeatCell[][]; selected: string }) {
   const scroller = useRef<HTMLDivElement>(null);
+  // Tab stops at one day only, the arrow keys go to the others.
+  const [cursor, setCursor] = useState(selected);
+  useEffect(() => setCursor(selected), [selected]);
+  const days = weeks.flat().filter((cell) => cell.minutes !== null).map((cell) => cell.dayKey);
+  const tabStop = days.includes(cursor) ? cursor : days.at(-1);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = ARROW_DAYS[event.key];
+    if (!step || event.altKey) return;
+    event.preventDefault();
+    const buttons = [...scroller.current!.querySelectorAll<HTMLElement>("button:enabled")];
+    buttons[buttons.indexOf(event.target as HTMLElement) + step]?.focus();
+  };
   // On narrow screens the calendar scrolls; start at the most recent weeks.
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
   }, []);
   let previousMonth = "";
   return (
-    <section className="card journal-heatmap" aria-label={`最近 ${weeks.length} 周训练日历`}>
-      <div className="heatmap" ref={scroller}>
+    <section className="card journal-heatmap" aria-label={`最近 ${weeks.length} 周训练日历，按方向键选日子`}>
+      <div className="heatmap" ref={scroller} onKeyDown={onKeyDown}>
         <div className="heatmap__days" aria-hidden="true">
           {["一", "", "三", "", "五", "", "日"].map((label, index) => (
             <span key={index}>{label}</span>
@@ -198,9 +213,12 @@ function Heatmap({ weeks, selected }: { weeks: HeatCell[][]; selected: string })
                   type="button"
                   className={cell.dayKey === selected ? "heatmap__cell is-selected" : "heatmap__cell"}
                   disabled={cell.minutes === null}
+                  tabIndex={cell.dayKey === tabStop ? 0 : -1}
+                  aria-pressed={cell.dayKey === selected}
                   style={{ background: cell.minutes === null ? "transparent" : heatColor(cell.minutes) }}
                   aria-label={`${fmtDayHeader(cell.dayKey)}，${cell.minutes === null ? "未到" : cell.minutes ? `训练 ${cell.minutes} 分钟` : "没有训练"}`}
                   onClick={() => navigate("journal", cell.dayKey)}
+                  onFocus={() => setCursor(cell.dayKey)}
                 />
               ))}
             </div>
