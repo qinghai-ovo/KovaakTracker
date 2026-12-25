@@ -65,7 +65,7 @@
 .restore-report__table td { padding: 4px 18px 4px 0; border-top: 1px solid var(--line); }
 .restore-report__table .num { font-family: var(--font-mono); text-align: right; }
 .restore-report__table .is-off { color: var(--negative); font-weight: 600; }
-a.btn-primary, a.btn-secondary { text-decoration: none; }
+a.btn-primary, a.btn-secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* A button that opens a file picker: the input covers it, invisible. */
 .file-button { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
