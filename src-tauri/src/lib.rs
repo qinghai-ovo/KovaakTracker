@@ -19,14 +19,24 @@ impl AppDb {
     }
 }
 
+/// In the command Windows runs at sign-in when "开机时启动" is on: start in the tray.
+const AUTOSTART_ARG: &str = "--autostart";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // First, so a second launch (the app is often in the tray) only brings the window back
         // instead of starting another importer on the same database.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|arg| arg == AUTOSTART_ARG) {
+                tray::show_main(app);
+            }
         }))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(AUTOSTART_ARG)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_notification::init())
@@ -61,6 +71,10 @@ pub fn run() {
             }
             // Before the importer, which reports its state to the tray.
             tray::setup(app.handle())?;
+            // The window starts hidden (tauri.conf.json) and stays so when Windows started the app.
+            if !std::env::args_os().any(|arg| arg == AUTOSTART_ARG) {
+                tray::show_main(app.handle());
+            }
             // Without a database the window still opens and says why (data_load returns the error).
             let db = match open_db(app.handle()) {
                 Ok(db) => {
