@@ -7,6 +7,7 @@
 
 .data-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .data-records { flex: 999 1 620px; min-width: 0; }
+.data-records .segmented { flex-wrap: wrap; }
 .data-aside { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 
 .data-table-wrap { overflow-x: auto; margin: 0 -8px; }
