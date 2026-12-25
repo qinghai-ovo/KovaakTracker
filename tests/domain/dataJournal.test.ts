@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dataScreen, resolveScenarioName } from "../../src/domain/screens/data.ts";
-import { csvSetup, currentTrainingWeek, daySetupValue, journalScreen, trainingMinutes, weeklyReviewScreen } from "../../src/domain/screens/journal.ts";
+import { csvSetup, currentTrainingWeek, daySetupValue, filterTimeline, journalScreen, trainingMinutes, weeklyReviewScreen } from "../../src/domain/screens/journal.ts";
 import { excludeRecordManually } from "../../src/domain/exclusions.ts";
 import { weeklyReviewMarkdown } from "../../src/domain/weeklyReview.ts";
 import { NOW, rankColors, recordsLookup, todayFixture, unmatchedRecords } from "../../src/data/fixtures/designSample.ts";
@@ -69,6 +69,26 @@ test("journal: today's timeline, totals and heatmap", () => {
   assert.equal(view.streak, 11, "ten history days plus today");
   assert.equal(view.trainedLast30, 11);
   assert.equal(view.totals.minutesDelta, 20 - 2, "previous day had one run");
+});
+
+test("journal: a day's timeline narrowed to one scenario", () => {
+  const { scenarios, records } = todayFixture();
+  // Back to Smoothbot Arm at the end of the day.
+  records.push({ id: "again", scenario: "Smoothbot Arm", score: 2600, date: "2026-11-03T20:30:00", source: "csv" });
+  const { blocks } = journalScreen({ scenarios, rankColors, recordsForScenario: recordsLookup(records), exclusions: {}, now: NOW });
+
+  const all = filterTimeline(blocks, null);
+  assert.deepEqual(all.scenarios, ["Smoothbot Arm", "Wrist Strafe", "Speed Switch", "Pasu Reading"], "each scenario played that day, once");
+  assert.deepEqual([all.shown, all.blocks], [null, blocks]);
+
+  const arm = filterTimeline(blocks, "Smoothbot Arm");
+  assert.equal(arm.shown, "Smoothbot Arm");
+  assert.deepEqual(arm.blocks.map((block) => block.runs.map((run) => run.score)), [[2610, 2702, 980, 2740], [2600]]);
+  assert.deepEqual(arm.scenarios, all.scenarios, "the others can still be picked");
+
+  const notPlayed = filterTimeline(blocks, "Micro Flick");
+  assert.deepEqual([notPlayed.shown, notPlayed.blocks], [null, blocks], "a scenario not played that day falls back to the whole day");
+  assert.deepEqual(filterTimeline([], "Smoothbot Arm"), { scenarios: [], shown: null, blocks: [] });
 });
 
 test("journal: selecting a past day and the minutes helper", () => {

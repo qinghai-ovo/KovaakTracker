@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { csvSetup, daySetupValue, journalScreen, type HeatCell, type JournalBlock, type SetupSource } from "../../domain/screens/journal.ts";
+import { csvSetup, daySetupValue, filterTimeline, journalScreen, type HeatCell, type JournalBlock, type SetupSource } from "../../domain/screens/journal.ts";
 import type { SetupProfile } from "../../domain/types.ts";
 import type { MoodKey, TrackerSnapshot } from "../../data/trackerData.ts";
 import { BenchmarkFilter } from "../../app/BenchmarkFilter.tsx";
@@ -33,6 +33,9 @@ const MODES: Array<{ value: "day" | "week"; label: string }> = [
   { value: "week", label: "按周" },
 ];
 
+/** With more scenarios than this, a list to pick from replaces the buttons: they would push the timeline off a phone's screen. */
+const MAX_SCENARIO_BUTTONS = 6;
+
 const HEAT = ["#E8ECF2", "#C6E7EE", "#86CEDD", "#34A3BC", "#0E7490"];
 
 function heatColor(minutes: number): string {
@@ -49,6 +52,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   const sources = useBenchmarkSources(snapshot);
   const [filter, setFilter] = useState("all");
   const [mode, setMode] = useState<"day" | "week">("day");
+  const [scenario, setScenario] = useState<string | null>(null);
   const shownSources = useMemo(() => filterSources(sources, filter), [sources, filter]);
   const input = useMemo(() => combinedInput(snapshot, shownSources), [snapshot, shownSources]);
   const stylesByName = useMemo(() => stylesByScenario(shownSources), [shownSources]);
@@ -56,6 +60,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "", setup: {} };
   const previousDay = [...view.trainingDays].reverse().find((day) => day < view.selectedDay) ?? null;
   const nextDay = view.trainingDays.find((day) => day > view.selectedDay) ?? (view.selectedDay < view.today ? view.today : null);
+  const timeline = filterTimeline(view.blocks, scenario);
 
   return (
     <>
@@ -96,14 +101,17 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
 
       <div className="journal-layout">
         <section className="card journal-timeline">
-          <h2 className="card__title">当天经过</h2>
+          <div className="card__head">
+            <h2 className="card__title">当天经过</h2>
+            <ScenarioFilter scenarios={timeline.scenarios} value={timeline.shown} onChange={setScenario} />
+          </div>
           {view.blocks.length ? (
             <ol className="timeline">
-              <TimelineMarker time={view.firstRunAt} title="开始训练" meta="检测到第一个成绩文件" />
-              {view.blocks.map((block, index) => (
+              {timeline.shown === null ? <TimelineMarker time={view.firstRunAt} title="开始训练" meta="检测到第一个成绩文件" /> : null}
+              {timeline.blocks.map((block, index) => (
                 <TimelineBlock key={`${index}-${block.scenarioName}-${block.start}`} block={block} styles={stylesByName.get(block.scenarioName) ?? sources[0].styles} />
               ))}
-              <TimelineMarker time={view.lastRunAt} title="结束" meta={`共 ${view.totals.minutes} 分钟`} />
+              {timeline.shown === null ? <TimelineMarker time={view.lastRunAt} title="结束" meta={`共 ${view.totals.minutes} 分钟`} /> : null}
             </ol>
           ) : (
             <div className="empty-box">
@@ -116,6 +124,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
         </section>
 
         <aside className="journal-aside">
+          {timeline.shown !== null ? <span className="small muted">以下是全天合计，不随场景筛选变化</span> : null}
           <div className="journal-totals">
             <JournalTotal
               label="训练时长"
@@ -206,6 +215,29 @@ function Heatmap({ weeks, selected }: { weeks: HeatCell[][]; selected: string })
         <span>多 · 训练分钟</span>
       </div>
     </section>
+  );
+}
+
+function ScenarioFilter({ scenarios, value, onChange }: { scenarios: string[]; value: string | null; onChange: (value: string | null) => void }) {
+  if (scenarios.length < 2) return null;
+  if (scenarios.length > MAX_SCENARIO_BUTTONS) {
+    return (
+      <select className="select journal-scenario-select" aria-label="按场景筛选" value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
+        <option value="">全部（{scenarios.length} 个场景）</option>
+        {scenarios.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div className="bench-filter" role="group" aria-label="按场景筛选">
+      {[null, ...scenarios].map((name) => (
+        <button key={name} type="button" className="chip" aria-pressed={name === value} onClick={() => onChange(name)}>
+          {name ?? "全部"}
+        </button>
+      ))}
+    </div>
   );
 }
 
