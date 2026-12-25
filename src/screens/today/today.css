@@ -17,6 +17,7 @@
 
 .ks-scen-wrap { display: flex; flex-direction: column; min-width: 0; }
 .ks-scen { display: flex; align-items: flex-end; gap: 4px; padding: 0 18px; overflow-x: auto; scrollbar-width: thin; }
+.ks-scen__tabs { flex: none; display: flex; align-items: flex-end; gap: 4px; }
 .ks-scen__tab { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: 220px; padding: 10px 14px 12px; border-radius: var(--radius-panel) var(--radius-panel) 0 0; color: var(--text-2); }
 .ks-scen__tab:hover { background: rgba(255, 255, 255, 0.6); }
 .ks-scen__tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }

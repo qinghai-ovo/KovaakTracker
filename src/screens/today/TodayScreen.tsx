@@ -67,6 +67,11 @@ export function TodayScreen({ initialScenario }: { initialScenario: string | nul
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const showSuggestion = (scenario: TodayScenarioView) => {
+    setSelected(scenarioKey(scenario));
+    announce(`正在显示 ${scenario.name}`);
+  };
+
   return (
     <>
       <header className="page-header">
@@ -94,7 +99,7 @@ export function TodayScreen({ initialScenario }: { initialScenario: string | nul
           </div>
           <div className="today-grid__side">
             {suggestion ? (
-              <SuggestionCard scenario={suggestion} styles={stylesFor(suggestion.benchmarkId)} bench={benchLabel(suggestion.benchmarkId)} onPick={() => setSelected(scenarioKey(suggestion))} />
+              <SuggestionCard scenario={suggestion} styles={stylesFor(suggestion.benchmarkId)} bench={benchLabel(suggestion.benchmarkId)} onPick={() => showSuggestion(suggestion)} />
             ) : null}
             <FeedCard view={view} stylesFor={stylesFor} onSimulate={data.simulateRun ? () => data.simulateRun?.(current.name) : undefined} />
           </div>
@@ -155,6 +160,8 @@ function Delta({ value, side, ctx, neutral = false }: { value: number | null; si
 
 const SIDE_TEXT: Record<BandSide, string> = { above: "高于正常区间", in: "正常波动", below: "低于正常区间" };
 
+const PANEL_ID = "today-scenario";
+
 interface ScenarioTabsProps {
   view: TodayView;
   current: TodayScenarioView;
@@ -182,33 +189,36 @@ function ScenarioTabs({ view, current, onPick, benchLabel }: ScenarioTabsProps) 
   };
 
   return (
-    <div className="ks-scen" role="tablist" aria-label="今天的场景">
-      {tabs.map((scenario, index) => {
-        const key = scenarioKey(scenario);
-        const selected = key === currentKey;
-        const bench = benchLabel(scenario.benchmarkId);
-        return (
-          <button
-            key={key}
-            className="ks-scen__tab"
-            role="tab"
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
-            title={bench ? `${scenario.name} · ${bench}` : scenario.name}
-            onClick={() => onPick(key)}
-            onKeyDown={(event) => onKey(event, index)}
-          >
-            <span className="ks-scen__name">
-              {scenario.name}
-              {bench ? <span className="ks-scen__bench">{bench.split(" · ")[1]}</span> : null}
-            </span>
-            <span className="ks-scen__row">
-              <span className="ks-scen__best">{fmtScore(scenario.todayBest)}</span>
-              <TabStatus scenario={scenario} />
-            </span>
-          </button>
-        );
-      })}
+    <div className="ks-scen">
+      <div className="ks-scen__tabs" role="tablist" aria-label="今天的场景">
+        {tabs.map((scenario, index) => {
+          const key = scenarioKey(scenario);
+          const selected = key === currentKey;
+          const bench = benchLabel(scenario.benchmarkId);
+          return (
+            <button
+              key={key}
+              className="ks-scen__tab"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={PANEL_ID}
+              tabIndex={selected ? 0 : -1}
+              title={bench ? `${scenario.name} · ${bench}` : scenario.name}
+              onClick={() => onPick(key)}
+              onKeyDown={(event) => onKey(event, index)}
+            >
+              <span className="ks-scen__name">
+                {scenario.name}
+                {bench ? <span className="ks-scen__bench">{bench.split(" · ")[1]}</span> : null}
+              </span>
+              <span className="ks-scen__row">
+                <span className="ks-scen__best">{fmtScore(scenario.todayBest)}</span>
+                <TabStatus scenario={scenario} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
       {others.length ? (
         <label className="ks-scen__more">
           <select className="select" value="" aria-label="查看其他场景" onChange={(event) => event.target.value && onPick(event.target.value)}>
@@ -246,7 +256,7 @@ function TabStatus({ scenario }: { scenario: TodayScenarioView }) {
 
 function ScoreHero({ scenario, styles, bench }: { scenario: TodayScenarioView; styles: RankStyle[]; bench: string | null }) {
   return (
-    <section className="card ks-hero" aria-label={`${scenario.name}：水平与目标`}>
+    <section id={PANEL_ID} role="tabpanel" className="card ks-hero" aria-label={`${scenario.name}：水平与目标`}>
       <div className="ks-hero__top">
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <span className="eyebrow">
