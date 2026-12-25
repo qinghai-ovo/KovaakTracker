@@ -377,7 +377,10 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
 function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScenarioView[]; snapshot: TrackerSnapshot; displayName: (name: string) => string }) {
   const data = useTrackerData();
   const [assigning, setAssigning] = useState<string | null>(null);
-  const [target, setTarget] = useState(snapshot.benchmark.scenarios[0]?.name ?? "");
+  const names = snapshot.benchmark.scenarios.map((item) => item.name);
+  const [picked, setPicked] = useState("");
+  // As in the manual form: save what the select shows, also when the scenarios arrive or change later.
+  const target = names.includes(picked) ? picked : (names[0] ?? "");
   return (
     <section className="card" style={{ gap: 12, padding: "20px 22px" }}>
       <div className="card__head">
@@ -395,14 +398,15 @@ function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScena
             </div>
             {assigning === item.rawName ? (
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <select className="select" aria-label="指定场景" value={target} onChange={(event) => setTarget(event.target.value)} style={{ width: 170 }}>
-                  {snapshot.benchmark.scenarios.map((scenario) => (
-                    <option key={scenario.name}>{scenario.name}</option>
+                <select className="select" aria-label="指定场景" value={target} onChange={(event) => setPicked(event.target.value)} style={{ width: 170 }}>
+                  {names.map((name) => (
+                    <option key={name}>{name}</option>
                   ))}
                 </select>
                 <button
                   type="button"
                   className="btn-primary"
+                  disabled={!target}
                   onClick={() => {
                     data.confirmAlias(item.rawName, target);
                     setAssigning(null);

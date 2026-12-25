@@ -85,6 +85,9 @@ test("data: a confirmed alias makes runs count toward the scenario", () => {
   const view = dataScreen({ scenarios, rankColors, records: [...records, ...extra], exclusions: {}, aliases });
   assert.equal(view.unmatched.some((item) => item.rawName === "VT Smoothbot Arm Easy"), false);
   assert.equal(view.totals.unmatched, extra.length - 6);
+
+  const empty = dataScreen({ scenarios, rankColors, records: extra, exclusions: {}, aliases: { "Pasu Angelic": "" } });
+  assert.equal(empty.unmatched.find((item) => item.rawName === "Pasu Angelic")?.count, 4, "an empty alias leaves the name in the list, to be assigned");
 });
 
 test("journal: today's timeline, totals and heatmap", () => {

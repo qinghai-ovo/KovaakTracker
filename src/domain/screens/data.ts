@@ -63,9 +63,9 @@ export interface DataInput {
   settings?: Partial<ScreenSettings>;
 }
 
-/** Benchmark scenario a raw scenario name belongs to: confirmed alias first, then an exact name match. */
+/** Benchmark scenario a raw scenario name belongs to: confirmed alias first (an empty one, saved by mistake, doesn't count), then an exact name match. */
 export function resolveScenarioName(rawName: string, scenarios: BenchmarkScenario[], aliases: ScenarioAliases): string | null {
-  return aliases[rawName] ?? findBenchmarkScenarioName(rawName, scenarios);
+  return aliases[rawName] || findBenchmarkScenarioName(rawName, scenarios);
 }
 
 export function dataScreen(input: DataInput): DataView {
