@@ -20,7 +20,8 @@ export function useTrackerData(): TrackerData {
 
 export function useSnapshot(): TrackerSnapshot {
   const data = useTrackerData();
-  return useSyncExternalStore(data.subscribe, data.getSnapshot);
+  // The third argument lets tests render a screen without a browser.
+  return useSyncExternalStore(data.subscribe, data.getSnapshot, data.getSnapshot);
 }
 
 /** Screen input for one benchmark: runs grouped by its scenarios; confirmed aliases count too. */
