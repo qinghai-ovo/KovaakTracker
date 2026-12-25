@@ -36,6 +36,7 @@
 .faint { color: var(--faint); }
 .display { font-family: var(--font-display); font-weight: 600; }
 .small { font-size: 12px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .page-title { font-family: var(--font-display); font-weight: 600; font-size: 32px; letter-spacing: -0.01em; }
 .page-title--cjk { font-family: var(--font-cjk); font-weight: 700; font-size: 30px; }
 .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }

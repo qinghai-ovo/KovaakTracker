@@ -4,6 +4,7 @@ import { JournalScreen } from "../screens/journal/JournalScreen.tsx";
 import { MapScreen } from "../screens/map/MapScreen.tsx";
 import { SettingsScreen } from "../screens/settings/SettingsScreen.tsx";
 import { TodayScreen } from "../screens/today/TodayScreen.tsx";
+import { ANNOUNCER_ID } from "./announce.ts";
 import { AppNav } from "./AppNav.tsx";
 import { RestoreReportNotice } from "./BackupImport.tsx";
 import { DataNotice, SampleDataNotice, StorageWarning } from "./DataNotice.tsx";
@@ -55,6 +56,7 @@ export function App() {
         <DataNotice snapshot={snapshot} />
         <ErrorBoundary resetKey={`${route.name}/${route.param ?? ""}`}>{screen}</ErrorBoundary>
       </main>
+      <div id={ANNOUNCER_ID} className="visually-hidden" role="status" />
     </div>
   );
 }

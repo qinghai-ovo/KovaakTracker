@@ -50,7 +50,7 @@ export function DataNotice({ snapshot }: { snapshot: TrackerSnapshot }) {
   // Moving over from the browser version only makes sense before the desktop app has any runs.
   const offerBackup = desktop && noRuns && Boolean(data.importBackup);
   return (
-    <section className="data-notice" role="status">
+    <section className="data-notice">
       <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 320px" }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{noThresholds ? "第一步：同步段位线" : "第二步：导入成绩"}</span>
         <span className="small muted">

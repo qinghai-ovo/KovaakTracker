@@ -3,6 +3,7 @@ import { dataScreen, type DataRecordView, type RecordStatus, type UnmatchedScena
 import type { ScoreRecord } from "../../domain/types.ts";
 import type { TrackerSnapshot } from "../../data/trackerData.ts";
 import { BackupImportButton } from "../../app/BackupImport.tsx";
+import { announce } from "../../app/announce.ts";
 import { useRankStyles, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { useAction } from "../../app/useAction.ts";
 import { Segmented } from "../../ui/Controls.tsx";
@@ -106,16 +107,16 @@ export function DataScreen() {
             {sourceLabel(snapshot.source)}
           </span>
           {snapshot.importProgress ? (
-            <span className="small" role="status" style={{ color: "var(--accent)" }}>
+            <span className="small" style={{ color: "var(--accent)" }}>
               正在读取成绩文件 {snapshot.importProgress.done.toLocaleString()} / {snapshot.importProgress.total.toLocaleString()}…
             </span>
           ) : message ? (
-            <span className="small" role="status" style={{ color: message.startsWith("出错") ? "var(--negative)" : "var(--accent)" }}>
+            <span className="small" style={{ color: message.startsWith("出错") ? "var(--negative)" : "var(--accent)" }}>
               {busy ? "处理中… " : ""}
               {message}
             </span>
           ) : busy ? (
-            <span className="small" role="status" style={{ color: "var(--accent)" }}>
+            <span className="small" style={{ color: "var(--accent)" }}>
               正在读取成绩文件…
             </span>
           ) : null}
@@ -218,7 +219,7 @@ export function DataScreen() {
             {!filtered.length ? <p className="small muted" style={{ padding: "16px 4px" }}>没有符合条件的成绩。</p> : null}
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-            <span className="small muted">
+            <span className="small muted" role="status">
               显示 {Math.min(limit, filtered.length)} / {filtered.length} 局
             </span>
             {filtered.length > limit ? (
@@ -321,6 +322,7 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
     const input = { scenario, score: value, date: `${date}:00`, note: note.trim() || undefined };
     if (editing?.id) data.updateManualRun(editing.id, input);
     else data.addManualRun(input);
+    announce(`已保存：${scenario} ${value} 分`);
     setScore("");
     setNote("");
     onDone();
@@ -362,6 +364,7 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
               className="btn-secondary"
               onClick={() => {
                 if (editing.id) data.deleteManualRun(editing.id);
+                announce(`已删除：${editing.scenario} ${editing.score} 分`);
                 onDone();
               }}
             >
@@ -447,7 +450,7 @@ function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScena
       )}
       {items.length || showHidden ? (
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <span className="small muted">
+          <span className="small muted" role="status">
             显示 {Math.min(limit, rows.length)} / {rows.length} 个场景名
           </span>
           {rows.length > limit ? (

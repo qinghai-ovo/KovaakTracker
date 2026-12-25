@@ -3,6 +3,7 @@ import { bandSide, scenarioKey, suggestNextScenario, todayAcross, type BandSide,
 import type { StableWindow } from "../../domain/metrics.ts";
 import { trainingMinutes } from "../../domain/screens/journal.ts";
 import { sameScenario } from "../../domain/scenario.ts";
+import { announce } from "../../app/announce.ts";
 import { BenchmarkFilter } from "../../app/BenchmarkFilter.tsx";
 import { filterSources, useBenchmarkSources, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { fmtClock, fmtCnDate, fmtDayHeader, fmtDelta, fmtPercent, fmtScore, shortBenchmarkName } from "../../ui/format.ts";
@@ -870,6 +871,8 @@ function FeedCard({ view, stylesFor, onSimulate }: { view: TodayView; stylesFor:
 function RunToast({ toast, view }: { toast: { scenario: string; score: number }; view: TodayView }) {
   const scenario = view.scenarios.find((item) => sameScenario(item.name, toast.scenario));
   const run = scenario?.runs.filter((item) => item.score === toast.score).at(-1);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => announce(box.current!.innerText), []);
   let verdict: ReactNode = null;
   if (scenario && run) {
     if (!run.counts) verdict = <span style={{ fontWeight: 500 }}>{run.suspicious ? "可疑，不计入统计" : "不计入统计"}</span>;
@@ -901,7 +904,7 @@ function RunToast({ toast, view }: { toast: { scenario: string; score: number };
     }
   }
   return (
-    <div className="ks-toast" role="status">
+    <div ref={box} className="ks-toast">
       <span className="ks-toast__score">{toast.score}</span>
       <span className="ks-toast__text">
         <span className="ks-toast__name">已自动导入 · {scenario?.name ?? toast.scenario}</span>

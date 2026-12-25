@@ -4,6 +4,7 @@ import type { TrackedBenchmark, TrackerSnapshot } from "../data/trackerData.ts";
 import { shortBenchmarkName } from "../ui/format.ts";
 import { RankPalette } from "../ui/RankBars.tsx";
 import { rankStyleAt } from "../ui/rankStyle.ts";
+import { announce } from "./announce.ts";
 import { useTrackedSummaries, useTrackerData, type TrackedSummary } from "./data.tsx";
 import { routeHref } from "./router.ts";
 import { useAction } from "./useAction.ts";
@@ -146,7 +147,8 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
     const target = event.key === "ArrowLeft" ? index - 1 : index + 2;
     if (target < 0 || target > tracked.length) return;
     commit(index, target);
-    const id = ids[index];
+    const { id, benchmark, difficulty } = tracked[index];
+    announce(`${shortBenchmarkName(benchmark)} ${difficulty}，第 ${event.key === "ArrowLeft" ? index : index + 2} 个，共 ${tracked.length} 个`);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tracked-id="${CSS.escape(id)}"]`)?.focus());
   };
 
@@ -187,7 +189,7 @@ export function TrackedBenchmarks({ snapshot, activeOverall }: { snapshot: Track
         ))}
       </ul>
       {syncMessage ? (
-        <span className="small" role="status" style={{ color: syncMessage.startsWith("出错") ? "var(--negative)" : "var(--accent)" }}>
+        <span className="small" style={{ color: syncMessage.startsWith("出错") ? "var(--negative)" : "var(--accent)" }}>
           {syncMessage}
         </span>
       ) : null}

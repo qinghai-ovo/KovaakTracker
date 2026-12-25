@@ -80,7 +80,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
               <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
-          <span style={{ fontSize: 15, fontWeight: 600, minWidth: 120, textAlign: "center" }}>{fmtDayHeader(view.selectedDay)}</span>
+          <span role="status" style={{ fontSize: 15, fontWeight: 600, minWidth: 120, textAlign: "center" }}>{fmtDayHeader(view.selectedDay)}</span>
           <button type="button" className="journal-daynav__btn" aria-label="下一个训练日" aria-disabled={!nextDay} onClick={() => nextDay && navigate("journal", nextDay)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M9 6l6 6-6 6" />

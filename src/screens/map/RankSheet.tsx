@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { rankSheet, type RankSheetRow, type SheetMetric } from "../../domain/screens/rankSheet.ts";
+import { announce } from "../../app/announce.ts";
 import type { ScreenInput } from "../../domain/screens/shared.ts";
 import type { DailyReviewTableSettings } from "../../domain/types.ts";
 import { defaultDailyReviewTableSettings } from "../../services/storage.ts";
@@ -53,8 +54,10 @@ export function RankSheet({ input, styles, benchmarkLabel, look, onLookChange }:
     try {
       await exportElementAsPng(sheetRef.current, `kovaak-rank-sheet-${sheet.day ?? "all"}.png`);
       setExporting("idle");
+      announce("图片已导出");
     } catch {
       setExporting("failed");
+      announce("导出失败");
       window.setTimeout(() => setExporting("idle"), 2500);
     }
   }

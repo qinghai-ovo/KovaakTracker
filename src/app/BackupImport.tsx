@@ -57,7 +57,7 @@ export function RestoreReportNotice({ snapshot }: { snapshot: TrackerSnapshot })
   const different = report.rows.filter((row) => row.backup !== row.now).length;
   const pickFolder = !snapshot.statsDir && data.chooseStatsFolder;
   return (
-    <section className={different ? "data-notice data-notice--warn" : "data-notice"} role="status" aria-label="备份核对">
+    <section className={different ? "data-notice data-notice--warn" : "data-notice"} aria-label="备份核对">
       <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 320px" }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>
           已导入 {report.fileName}：{different ? `${different} 项数量和备份不一样` : "数量和备份一致"}

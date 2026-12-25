@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { shiftDayKey } from "../../domain/day.ts";
 import { currentTrainingWeek, weeklyReviewScreen } from "../../domain/screens/journal.ts";
 import { weeklyReviewMarkdown, type WeekRange, type WeeklyCategorySummary } from "../../domain/weeklyReview.ts";
+import { announce } from "../../app/announce.ts";
 import type { BenchmarkSource } from "../../app/data.tsx";
 import { fmtScore, fmtShortDay, shortBenchmarkName } from "../../ui/format.ts";
 
@@ -26,6 +27,7 @@ export function WeeklyReview({ sources }: { sources: BenchmarkSource[] }) {
       if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
       await navigator.clipboard.writeText(markdown);
       setCopy("copied");
+      announce("已复制");
       window.setTimeout(() => setCopy("idle"), 1800);
     } catch {
       setCopy("fallback");
@@ -37,7 +39,7 @@ export function WeeklyReview({ sources }: { sources: BenchmarkSource[] }) {
       <div className="weekly-review__head">
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <h2 className="card__title">周复盘</h2>
-          <span className="small muted">
+          <span className="small muted" role="status">
             {fmtShortDay(range.start)} – {fmtShortDay(range.end)}，对比 {fmtShortDay(previous.start)} – {fmtShortDay(previous.end)}。按本周平均段位进度排出最弱的分类。
           </span>
         </div>
@@ -95,7 +97,7 @@ export function WeeklyReview({ sources }: { sources: BenchmarkSource[] }) {
       {copy === "fallback" ? (
         <label className="field">
           <span className="field__label">没法直接复制，请手动复制下面的 Markdown</span>
-          <textarea className="textarea" readOnly rows={8} value={markdown} onFocus={(event) => event.currentTarget.select()} />
+          <textarea className="textarea" autoFocus readOnly rows={8} value={markdown} onFocus={(event) => event.currentTarget.select()} />
         </label>
       ) : null}
     </section>
