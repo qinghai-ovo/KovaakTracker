@@ -303,6 +303,19 @@ test("choosing the folder and rescanning wait for the import and report it", asy
   assert.equal(importSummaryMessage({ files: 3, read: 0, added: 0, failed: [] }, "stats"), "stats · 没有新的成绩文件");
 });
 
+test("a sync also fills a followed difficulty that is not on screen, and does not switch to it", async () => {
+  const [{ benchmarkName, difficulties }] = benchmarks;
+  const unsynced = { difficultyName: "Medium", kovaaksBenchmarkId: "618", rankColors, scenarios: [] };
+  const fake = fakeBackend({ ...savedData(), benchmarks: rowsFromBenchmarks([{ benchmarkName, difficulties: [difficulties![0], unsynced] }]) });
+  fake.backend.fetch = (async (input: RequestInfo | URL) =>
+    String(input).startsWith("https://kovaaks.com/") ? new Response(JSON.stringify({ categories: { Speed: { scenarios: { "VT Aether": { rank_maxes: [1550, 2150] } } } } })) : new Response("nope", { status: 500 })) as typeof fetch;
+  const data = await loaded(fake);
+  const followed = () => data.getSnapshot().tracked.map((entry) => [entry.difficulty, entry.active, entry.scenarios.length]);
+  assert.deepEqual(followed(), [["Medium", false, 0], ["Easier", true, 1]]);
+  await data.syncBenchmark!();
+  assert.deepEqual(followed(), [["Medium", false, 1], ["Easier", true, 1]]);
+});
+
 test("a browser backup is restored into the database", async () => {
   const fake = fakeBackend();
   const data = await loaded(fake);
