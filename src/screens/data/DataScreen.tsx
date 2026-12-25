@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { dataScreen, type DataRecordView, type RecordStatus, type UnmatchedScenarioView } from "../../domain/screens/data.ts";
 import type { ScoreRecord } from "../../domain/types.ts";
 import type { TrackerSnapshot } from "../../data/trackerData.ts";
@@ -66,6 +66,7 @@ export function DataScreen() {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<ScoreRecord | null>(null);
+  const editButton = useRef<HTMLElement>(null);
   const [run, busy, message] = useAction();
   const displayName = (name: string) => (snapshot.preferences.shortNames ? shortScenarioName(name) : name);
 
@@ -211,7 +212,10 @@ export function DataScreen() {
                     name={displayName(row.record.scenario)}
                     rankInk={rankStyleAt(styles, row.rankIndex).ink}
                     onToggle={() => data.toggleRunCounted(row.record, row.counts)}
-                    onEdit={() => setEditing(row.record)}
+                    onEdit={(button) => {
+                      editButton.current = button;
+                      setEditing(row.record);
+                    }}
                   />
                 ))}
               </tbody>
@@ -231,7 +235,15 @@ export function DataScreen() {
         </section>
 
         <aside className="data-aside">
-          <ManualRunForm key={editing?.id ?? "new"} snapshot={snapshot} editing={editing} onDone={() => setEditing(null)} />
+          <ManualRunForm
+            key={editing?.id ?? "new"}
+            snapshot={snapshot}
+            editing={editing}
+            onDone={() => {
+              setEditing(null);
+              if (editing) editButton.current?.focus();
+            }}
+          />
           <UnmatchedCard items={view.unmatched} snapshot={snapshot} displayName={displayName} />
           <section className="card" style={{ gap: 10, padding: "20px 22px" }}>
             <h2 className="card__title">导入失败的文件</h2>
@@ -268,7 +280,7 @@ function Total({ label, value, sub, warn = false }: { label: string; value: numb
   );
 }
 
-function RecordRow({ row, name, rankInk, onToggle, onEdit }: { row: DataRecordView; name: string; rankInk: string; onToggle: () => void; onEdit: () => void }) {
+function RecordRow({ row, name, rankInk, onToggle, onEdit }: { row: DataRecordView; name: string; rankInk: string; onToggle: () => void; onEdit: (button: HTMLElement) => void }) {
   const look = STATUS_LOOK[row.status];
   const isZero = row.score === 0;
   const which = `${name} ${row.score} 分，${fmtMonthDay(row.date)} ${fmtClock(row.date)}`;
@@ -291,7 +303,7 @@ function RecordRow({ row, name, rankInk, onToggle, onEdit }: { row: DataRecordVi
       </td>
       <td className="nowrap" style={{ textAlign: "right" }}>
         {row.source === "manual" ? (
-          <button type="button" className="btn-link" aria-label={`编辑 ${which}`} onClick={onEdit}>
+          <button type="button" className="btn-link" aria-label={`编辑 ${which}`} onClick={(event) => onEdit(event.currentTarget)}>
             编辑
           </button>
         ) : null}
@@ -343,7 +355,7 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
       <div className="data-form__row">
         <label className="field">
           <span className="field__label">分数</span>
-          <input className="input" inputMode="numeric" placeholder="例如 2650" value={score} onChange={(event) => setScore(event.target.value)} />
+          <input className="input" autoFocus={Boolean(editing)} inputMode="numeric" placeholder="例如 2650" value={score} onChange={(event) => setScore(event.target.value)} />
         </label>
         <label className="field">
           <span className="field__label">时间</span>
@@ -384,6 +396,12 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
 function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScenarioView[]; snapshot: TrackerSnapshot; displayName: (name: string) => string }) {
   const data = useTrackerData();
   const [assigning, setAssigning] = useState<string | null>(null);
+  /** The row whose 取消 was pressed: its 指定场景 gets the focus back. */
+  const [cancelled, setCancelled] = useState<string | null>(null);
+  const assign = (rawName: string | null) => {
+    setAssigning(rawName);
+    setCancelled(null);
+  };
   const names = snapshot.benchmark.scenarios.map((item) => item.name);
   const [picked, setPicked] = useState("");
   // As in the manual form: save what the select shows, also when the scenarios arrive or change later.
@@ -408,8 +426,8 @@ function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScena
               </span>
             </div>
             {assigning === item.rawName ? (
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <select className="select" aria-label="指定场景" value={target} onChange={(event) => setPicked(event.target.value)} style={{ width: 170 }}>
+              <div key="pick" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <select className="select" autoFocus aria-label="指定场景" value={target} onChange={(event) => setPicked(event.target.value)} style={{ width: 170 }}>
                   {names.map((name) => (
                     <option key={name}>{name}</option>
                   ))}
@@ -425,18 +443,25 @@ function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScena
                 >
                   确认
                 </button>
-                <button type="button" className="btn-secondary" onClick={() => setAssigning(null)}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    assign(null);
+                    setCancelled(item.rawName);
+                  }}
+                >
                   取消
                 </button>
               </div>
             ) : (
-              <div className="data-unmatched__actions">
+              <div key="actions" className="data-unmatched__actions">
                 {item.suggestion ? (
                   <button type="button" className="btn-primary" onClick={() => data.confirmAlias(item.rawName, item.suggestion!)}>
                     确认匹配
                   </button>
                 ) : null}
-                <button type="button" className="btn-secondary" onClick={() => setAssigning(item.rawName)}>
+                <button type="button" className="btn-secondary" autoFocus={cancelled === item.rawName} onClick={() => assign(item.rawName)}>
                   指定场景
                 </button>
                 <button type="button" className="btn-link" title={item.hidden ? undefined : "从这个列表里隐藏，成绩和统计不变"} onClick={() => data.setScenarioHidden(item.rawName, !item.hidden)}>
