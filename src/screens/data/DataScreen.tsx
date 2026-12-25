@@ -271,6 +271,7 @@ function Total({ label, value, sub, warn = false }: { label: string; value: numb
 function RecordRow({ row, name, rankInk, onToggle, onEdit }: { row: DataRecordView; name: string; rankInk: string; onToggle: () => void; onEdit: () => void }) {
   const look = STATUS_LOOK[row.status];
   const isZero = row.score === 0;
+  const which = `${name} ${row.score} 分，${fmtMonthDay(row.date)} ${fmtClock(row.date)}`;
   return (
     <tr className={row.counts ? undefined : "is-off"}>
       <td className="mono nowrap">
@@ -290,11 +291,11 @@ function RecordRow({ row, name, rankInk, onToggle, onEdit }: { row: DataRecordVi
       </td>
       <td className="nowrap" style={{ textAlign: "right" }}>
         {row.source === "manual" ? (
-          <button type="button" className="btn-link" onClick={onEdit}>
+          <button type="button" className="btn-link" aria-label={`编辑 ${which}`} onClick={onEdit}>
             编辑
           </button>
         ) : null}
-        <button type="button" className="btn-link" style={{ marginLeft: 12 }} onClick={onToggle} disabled={isZero}>
+        <button type="button" className="btn-link" style={{ marginLeft: 12 }} aria-label={`${row.counts ? "忽略" : "恢复"} ${which}`} onClick={onToggle} disabled={isZero}>
           {row.counts ? "忽略" : "恢复"}
         </button>
       </td>
@@ -399,7 +400,7 @@ function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScena
       </div>
       {rows.length ? (
         rows.slice(0, limit).map((item) => (
-          <div key={item.rawName} className="data-unmatched">
+          <div key={item.rawName} className="data-unmatched" role="group" aria-label={displayName(item.rawName)}>
             <div className="data-unmatched__name">
               <span style={{ fontSize: 14, fontWeight: 500, overflowWrap: "anywhere" }}>{displayName(item.rawName)}</span>
               <span className="small muted">
