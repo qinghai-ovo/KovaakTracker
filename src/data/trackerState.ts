@@ -44,6 +44,8 @@ export interface TrackerState {
   /** The player's choices per run (ignored, kept), by record key. */
   exclusions: Record<string, RecordExclusion>;
   aliases: ScenarioAliases;
+  /** Raw scenario names left out of the unmatched list. */
+  hiddenScenarios: string[];
   plan: TodayPlanItem[];
   settings: ScreenSettings;
   preferences: AppPreferences;
@@ -67,6 +69,7 @@ export type TrackerAction =
   | { type: "updateManualRun"; id: string; input: ManualRunInput }
   | { type: "deleteManualRun"; id: string }
   | { type: "confirmAlias"; rawName: string; scenarioName: string }
+  | { type: "setScenarioHidden"; rawName: string; hidden: boolean }
   | { type: "addToPlan"; scenarioName: string; targetRuns: number }
   | { type: "updateSettings"; patch: Partial<ScreenSettings> }
   | { type: "updatePreferences"; patch: Partial<AppPreferences> }
@@ -100,6 +103,10 @@ export function reduce(state: TrackerState, action: TrackerAction): TrackerState
       return { ...state, manualRuns: state.manualRuns.filter((record) => record.id !== action.id) };
     case "confirmAlias":
       return { ...state, aliases: { ...state.aliases, [action.rawName]: action.scenarioName } };
+    case "setScenarioHidden": {
+      const others = state.hiddenScenarios.filter((name) => name !== action.rawName);
+      return { ...state, hiddenScenarios: action.hidden ? [...others, action.rawName] : others };
+    }
     case "addToPlan":
       if (state.plan.some((item) => sameScenario(item.scenarioName, action.scenarioName))) return state;
       return { ...state, plan: [...state.plan, { scenarioName: action.scenarioName, targetRuns: action.targetRuns }] };
@@ -249,6 +256,11 @@ export function parsePlan(value: unknown): TodayPlanItem[] {
     .map((item) => ({ scenarioName: item.scenarioName, targetRuns: Math.max(1, Number(item.targetRuns) || 3) }));
 }
 
+/** Saved hidden scenario names; anything that isn't a name is dropped. */
+export function parseHiddenScenarios(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
+}
+
 /** Saved rule settings; anything unknown falls back to the default. */
 export function parseSettings(value: Partial<Record<keyof ScreenSettings, unknown>> = {}): ScreenSettings {
   const { dayStartHour, stableWindow, suspiciousPolicy } = value;
@@ -351,6 +363,7 @@ export function snapshotOf(state: TrackerState, source: TrackerSnapshot["source"
     records: recordsOf(state),
     exclusions: state.exclusions,
     aliases: state.aliases,
+    hiddenScenarios: state.hiddenScenarios,
     plan: state.plan,
     settings: state.settings,
     preferences: state.preferences,
@@ -373,6 +386,7 @@ type ChangeMethods = Pick<
   | "updateManualRun"
   | "deleteManualRun"
   | "confirmAlias"
+  | "setScenarioHidden"
   | "addToPlan"
   | "updateSettings"
   | "updatePreferences"
@@ -463,6 +477,7 @@ export function trackerCore({
       updateManualRun: (id, input) => change({ type: "updateManualRun", id, input }),
       deleteManualRun: (id) => change({ type: "deleteManualRun", id }),
       confirmAlias: (rawName, scenarioName) => change({ type: "confirmAlias", rawName, scenarioName }),
+      setScenarioHidden: (rawName, hidden) => change({ type: "setScenarioHidden", rawName, hidden }),
       addToPlan: (scenarioName, targetRuns = 3) => change({ type: "addToPlan", scenarioName, targetRuns }),
       updateSettings: (patch) => change({ type: "updateSettings", patch }),
       updatePreferences: (patch) => change({ type: "updatePreferences", patch }),

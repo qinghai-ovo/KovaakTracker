@@ -164,8 +164,35 @@ test("a backup from before days had their own setup still loads", async () => {
   });
 });
 
+test("hidden scenario names survive a reload and a backup, and can be brought back", async () => {
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classicState()), [APP_STORAGE_KEY]: JSON.stringify({ aliases: { a: "Smoothbot Arm" } }) });
+  const open = (from = storage) => createBrowserData({ storage: from, clock: now, watch: false });
+  const data = open();
+  assert.deepEqual(data.getSnapshot().hiddenScenarios, [], "saved before names could be hidden");
+
+  data.setScenarioHidden("VT Smoothbot Arm Easy", true);
+  data.setScenarioHidden("Whisphere", true);
+  data.setScenarioHidden("Whisphere", true);
+  assert.deepEqual(open().getSnapshot().hiddenScenarios, ["VT Smoothbot Arm Easy", "Whisphere"]);
+  assert.equal(open().getSnapshot().records.length, 8, "the runs stay");
+
+  const file = (backup: unknown) => ({ name: "backup.json", text: async () => JSON.stringify(backup) }) as File;
+  const backup = data.backup!();
+  const other = memoryStorage();
+  await open(other).importBackup!(file(backup));
+  assert.deepEqual(open(other).getSnapshot().hiddenScenarios, ["VT Smoothbot Arm Easy", "Whisphere"]);
+
+  data.setScenarioHidden("VT Smoothbot Arm Easy", false);
+  assert.deepEqual(open().getSnapshot().hiddenScenarios, ["Whisphere"]);
+
+  await open(other).importBackup!(file({ ...classicState(), newUi: { aliases: { a: "Smoothbot Arm" } } }));
+  assert.deepEqual(open(other).getSnapshot().hiddenScenarios, [], "a backup from before names could be hidden");
+});
+
 test("broken or missing app store falls back to defaults", () => {
   assert.deepEqual(parseAppStore("not json").plan, []);
+  assert.deepEqual(parseAppStore(JSON.stringify({ hiddenScenarios: ["Whisphere", 3, null] })).hiddenScenarios, ["Whisphere"]);
+  assert.deepEqual(parseAppStore(JSON.stringify({ hiddenScenarios: "Whisphere" })).hiddenScenarios, []);
   const store = parseAppStore(JSON.stringify({ settings: { dayStartHour: 99, stableWindow: "bogus" }, plan: [{ scenarioName: "A", targetRuns: 0 }, { scenarioName: "B", targetRuns: 5 }] }));
   assert.equal(store.settings.dayStartHour, 4);
   assert.equal(store.settings.stableWindow, "last10");

@@ -29,6 +29,8 @@
 .data-form__row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
 .data-unmatched { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .data-unmatched:first-of-type { border-top: 0; padding-top: 0; }
+.data-unmatched__name { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.data-unmatched__actions { display: flex; align-items: center; gap: 10px; }
 .data-failed { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

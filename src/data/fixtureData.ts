@@ -56,6 +56,7 @@ export function createFixtureData(): TrackerData {
     manualRuns: [MANUAL_RECORD],
     exclusions: excludeRecordManually(IGNORED_RECORD, {}, "", "2026-11-02T21:00:00.000Z"),
     aliases: {},
+    hiddenScenarios: [],
     plan: dataset.plan,
     settings: { ...defaultScreenSettings },
     preferences: { ...defaultPreferences },

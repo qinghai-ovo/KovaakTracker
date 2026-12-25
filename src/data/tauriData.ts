@@ -152,6 +152,7 @@ export function createTauriData({
         if (previous.aliases[rawName] !== scenarioName) write("alias_set", { alias: { rawName, scenarioName } });
       });
     }
+    if (next.hiddenScenarios !== previous.hiddenScenarios) write("setting_set", { key: SETTING.hiddenScenarios, value: next.hiddenScenarios });
     if (next.plan !== previous.plan) write("plan_save", { items: next.plan });
     if (next.settings !== previous.settings || next.preferences !== previous.preferences) {
       const before = settingRows(previous.settings, previous.preferences);

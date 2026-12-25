@@ -113,6 +113,7 @@ function fakeBackend(data: AppData = savedData()) {
             });
             Object.assign(data, { overrides: restore.overrides, aliases: restore.aliases, tracked: restore.tracked, days: restore.days, plan: restore.plan });
             if (restore.benchmarks) data.benchmarks = restore.benchmarks;
+            Object.assign(data.settings, restore.settings);
             return { added, copy: "C:\\data\\backups\\tracker-before-restore-20261106-030000.db" };
           }
           default:
@@ -396,6 +397,29 @@ test("a browser backup is restored into the database", async () => {
   assert.deepEqual(benchmarksFromRows(restore.benchmarks!), benchmarks, "benchmarks survive the trip through database rows");
   assert.equal(fake.called("data_load").length, 2, "reloaded after the restore");
   await assert.rejects(data.importBackup!({ text: async () => "{}" } as File), /不是可识别的备份文件/);
+});
+
+test("hidden scenario names survive a restart and a backup, and can be brought back", async () => {
+  const fake = fakeBackend();
+  const data = await loaded(fake);
+  assert.deepEqual(data.getSnapshot().hiddenScenarios, [], "saved before names could be hidden");
+
+  data.setScenarioHidden("Whisphere", true);
+  data.setScenarioHidden("Pasu Angelic", true);
+  assert.deepEqual((await loaded(fake)).getSnapshot().hiddenScenarios, ["Whisphere", "Pasu Angelic"]);
+  assert.equal(data.getSnapshot().records.length, 4, "the runs stay");
+
+  const file = (backup: unknown) => ({ name: "backup.json", text: async () => JSON.stringify(backup) }) as File;
+  const backup = data.backup!();
+  const other = fakeBackend();
+  await (await loaded(other)).importBackup!(file(backup));
+  assert.deepEqual((await loaded(other)).getSnapshot().hiddenScenarios, ["Whisphere", "Pasu Angelic"]);
+
+  data.setScenarioHidden("Whisphere", false);
+  assert.deepEqual((await loaded(fake)).getSnapshot().hiddenScenarios, ["Pasu Angelic"]);
+
+  await (await loaded(other)).importBackup!(file({ benchmarks, manualRecords: [], newUi: {} }));
+  assert.deepEqual((await loaded(other)).getSnapshot().hiddenScenarios, [], "a backup from before names could be hidden");
 });
 
 test("manual runs added in the same millisecond keep apart", async () => {
