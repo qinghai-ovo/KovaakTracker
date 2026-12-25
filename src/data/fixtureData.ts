@@ -60,7 +60,7 @@ export function createFixtureData(): TrackerData {
     settings: { ...defaultScreenSettings },
     preferences: { ...defaultPreferences },
     setup: { ...emptySetupProfile, sensitivity: "0.32", dpi: "1600", fov: "103" },
-    days: { "2026-11-03": { mood: { sleep: "一般", energy: "充沛", warmup: "简单" }, note: "" } },
+    days: { "2026-11-03": { mood: { sleep: "一般", energy: "充沛", warmup: "简单" }, note: "", setup: {} } },
     statsDir: "D:\\SteamLibrary\\steamapps\\common\\FPSAimTrainer\\FPSAimTrainer\\stats",
     importedAt: "2026-11-03T19:49:00",
     syncedAt: "2026-11-03T09:12:00",

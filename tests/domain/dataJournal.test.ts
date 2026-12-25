@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dataScreen, resolveScenarioName } from "../../src/domain/screens/data.ts";
-import { currentTrainingWeek, journalScreen, trainingMinutes, weeklyReviewScreen } from "../../src/domain/screens/journal.ts";
+import { csvSetup, currentTrainingWeek, daySetupValue, journalScreen, trainingMinutes, weeklyReviewScreen } from "../../src/domain/screens/journal.ts";
 import { excludeRecordManually } from "../../src/domain/exclusions.ts";
 import { weeklyReviewMarkdown } from "../../src/domain/weeklyReview.ts";
 import { NOW, rankColors, recordsLookup, todayFixture, unmatchedRecords } from "../../src/data/fixtures/designSample.ts";
@@ -79,6 +79,32 @@ test("journal: selecting a past day and the minutes helper", () => {
   assert.equal(view.totals.minutesDelta, 0);
   assert.equal(trainingMinutes([]), 0);
   assert.equal(trainingMinutes(["2026-11-03T19:00:00", "2026-11-03T19:30:00"]), 32);
+});
+
+test("journal: a day's setup is the player's entry, then the stats files, then the default", () => {
+  const defaults = { mouse: "Viper", mousepad: "", sensitivity: "0.32", dpi: "1600", fov: "103", notes: "" };
+  const run = (date: string, metadata?: { sensitivity?: number; dpi?: number; fov?: number }) => ({
+    scenario: "Smoothbot Arm",
+    score: 1,
+    date,
+    ...(metadata ? { metadata: { sourceFile: "a.csv", sourceType: "csv" as const, ...metadata } } : {}),
+  });
+  const records = [
+    run("2026-11-02T20:00:00", { dpi: 400 }),
+    run("2026-11-03T19:00:00"),
+    run("2026-11-03T20:00:00", { sensitivity: 0, dpi: 1600 }),
+    run("2026-11-04T02:30:00", { sensitivity: 0, fov: 90 }),
+  ];
+  const csv = csvSetup(records, "2026-11-03", 4);
+  const value = (key: keyof typeof defaults, entered = {}) => daySetupValue(key, entered, csv, defaults);
+
+  assert.deepEqual(value("sensitivity"), { value: "0.32", source: "default", differs: false }, "0 means the file gave none");
+  assert.deepEqual(value("dpi"), { value: "1600", source: "csv", differs: false }, "that day's files only");
+  assert.deepEqual(value("fov"), { value: "90", source: "csv", differs: true }, "a 02:30 run belongs to the day before");
+  assert.deepEqual(value("fov", { fov: "95" }), { value: "95", source: "day", differs: true });
+  assert.deepEqual(value("fov", { fov: "103" }), { value: "103", source: "day", differs: false }, "correcting a file back to the default");
+  assert.deepEqual(value("mouse", { mousepad: "Saturn" }), { value: "Viper", source: "default", differs: false }, "a field left blank");
+  assert.deepEqual(value("mousepad"), { value: "", source: "default", differs: false }, "filled in nowhere");
 });
 
 test("journal: weekly review counts only runs that count, by training day", () => {

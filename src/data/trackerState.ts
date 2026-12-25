@@ -3,6 +3,7 @@
 // and imports it its own way (browserData.ts, tauriData.ts, fixtureData.ts).
 import { toggleRecordCounted, type SuspiciousPolicy } from "../domain/exclusions.ts";
 import type { StableWindow } from "../domain/metrics.ts";
+import { normalizeSetupOverride } from "../domain/reviewInputs.ts";
 import { sameScenario } from "../domain/scenario.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import { defaultScreenSettings, type ScreenSettings } from "../domain/screens/shared.ts";
@@ -47,7 +48,7 @@ export interface TrackerState {
   settings: ScreenSettings;
   preferences: AppPreferences;
   setup: SetupProfile;
-  /** Training days with a note or a mood. */
+  /** Training days with a note, a mood or their own setup. */
   days: Record<string, DayEntry>;
   statsDir: string | null;
   /** When runs were last imported (ISO time), if ever. */
@@ -163,12 +164,14 @@ export function reduce(state: TrackerState, action: TrackerAction): TrackerState
   }
 }
 
-/** A day's note and mood after a change; a day with neither is left out. */
+export const isEmptyDay = (day: DayEntry) => !day.note && !Object.keys(day.mood).length && !Object.keys(day.setup).length;
+
+/** A day after a change: `mood` changes the given chips, `note` and `setup` replace the old ones. An empty day is left out. */
 function withDay(days: Record<string, DayEntry>, dayKey: string, patch: Partial<DayEntry>): Record<string, DayEntry> {
   const current = days[dayKey];
-  const mood = patch.mood ? { ...current?.mood, ...patch.mood } : (current?.mood ?? {});
-  const note = patch.note ?? current?.note ?? "";
-  if (note || Object.keys(mood).length) return { ...days, [dayKey]: { mood, note } };
+  const mood = Object.fromEntries(Object.entries({ ...current?.mood, ...patch.mood }).filter(([, chip]) => chip));
+  const day: DayEntry = { mood, note: patch.note ?? current?.note ?? "", setup: normalizeSetupOverride(patch.setup ?? current?.setup ?? {}) };
+  if (!isEmptyDay(day)) return { ...days, [dayKey]: day };
   if (!current) return days;
   const { [dayKey]: _cleared, ...rest } = days;
   return rest;
