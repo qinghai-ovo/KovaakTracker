@@ -849,12 +849,13 @@ function FeedCard({ view, stylesFor, onSimulate }: { view: TodayView; stylesFor:
       {view.feed.length ? (
         view.feed.slice(0, 7).map((run) => {
           const info = tag(run);
+          const rank = rankStyleAt(stylesFor(run.benchmarkId), run.rankIndex);
           return (
             <div key={run.key} className="feed-row">
               <span className="mono faint" style={{ fontSize: 11, width: 38, flex: "none" }}>
                 {fmtClock(run.date)}
               </span>
-              <span className="feed-row__dot" style={{ background: run.counts ? rankStyleAt(stylesFor(run.benchmarkId), run.rankIndex).ink : "var(--faint)" }} />
+              <span className="feed-row__dot" role="img" aria-label={rank.name} title={rank.name} style={{ background: run.counts ? rank.ink : "var(--faint)" }} />
               <span className="feed-row__name">{run.scenarioName}</span>
               <span className="mono" style={{ fontSize: 13, color: run.counts ? "var(--text)" : "var(--faint)", textDecoration: run.counts ? "none" : "line-through" }}>
                 {run.score}

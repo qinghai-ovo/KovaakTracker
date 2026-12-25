@@ -273,11 +273,11 @@ function TimelineMarker({ time, title, meta }: { time: string | null; title: str
 }
 
 function TimelineBlock({ block, styles }: { block: JournalBlock; styles: RankStyle[] }) {
-  const color = rankStyleAt(styles, block.rankIndex).ink;
+  const { ink: color, name: rankName } = rankStyleAt(styles, block.rankIndex);
   return (
     <li className="timeline__item">
       <span className="timeline__time mono">{fmtClock(block.start)}</span>
-      <span className="timeline__dot" style={{ background: color, borderColor: color }} />
+      <span className="timeline__dot" role="img" aria-label={rankName} title={rankName} style={{ background: color, borderColor: color }} />
       <div className="timeline__body">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 10px" }}>
           <span style={{ fontSize: 14, fontWeight: 600 }}>{block.scenarioName}</span>
@@ -298,6 +298,7 @@ function TimelineBlock({ block, styles }: { block: JournalBlock; styles: RankSty
               }}
             >
               {run.score}
+              {run.counts ? null : <span className="visually-hidden">（不计入）</span>}
             </span>
           ))}
         </div>
