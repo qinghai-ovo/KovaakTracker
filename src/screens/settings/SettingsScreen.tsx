@@ -191,8 +191,8 @@ export function SettingsScreen() {
               value={preferences.theme}
               options={[
                 { value: "light", label: "浅色" },
-                { value: "dark", label: "深色", disabled: true, title: "深色主题稍后提供" },
-                { value: "system", label: "跟随系统", disabled: true, title: "深色主题稍后提供" },
+                { value: "dark", label: "深色" },
+                { value: "system", label: "跟随系统" },
               ]}
               onChange={(theme) => data.updatePreferences({ theme })}
             />

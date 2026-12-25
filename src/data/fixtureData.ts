@@ -39,7 +39,7 @@ function scaleScenarios(scenarios: BenchmarkScenario[], factor: number): Benchma
 }
 
 /** In-memory data source with the design canvas sample data; works in any browser. Nothing is saved. */
-export function createFixtureData(): TrackerData {
+export function createFixtureData(theme = defaultPreferences.theme): TrackerData {
   const dataset = demoDataset();
   let clock = new Date(NOW);
   const difficulties = Object.keys(difficultyScale);
@@ -59,7 +59,7 @@ export function createFixtureData(): TrackerData {
     hiddenScenarios: [],
     plan: dataset.plan,
     settings: { ...defaultScreenSettings },
-    preferences: { ...defaultPreferences },
+    preferences: { ...defaultPreferences, theme },
     setup: { ...emptySetupProfile, sensitivity: "0.32", dpi: "1600", fov: "103" },
     days: { "2026-11-03": { mood: { sleep: "一般", energy: "充沛", warmup: "简单" }, note: "", setup: {} } },
     statsDir: "D:\\SteamLibrary\\steamapps\\common\\FPSAimTrainer\\FPSAimTrainer\\stats",
