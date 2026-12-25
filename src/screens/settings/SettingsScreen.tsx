@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { StableWindow } from "../../domain/metrics.ts";
 import type { SuspiciousPolicy } from "../../domain/exclusions.ts";
 import type { SetupProfile } from "../../domain/types.ts";
 import { isTauri } from "@tauri-apps/api/core";
 import { version } from "../../../package.json";
 import { useSnapshot, useTrackerData } from "../../app/data.tsx";
-import { trackedId } from "../../data/trackerData.ts";
+import { trackedId, type TrackerData } from "../../data/trackerData.ts";
 import { useAction } from "../../app/useAction.ts";
 import { ensureNotificationPermission, notificationsBlocked } from "../../app/useRunNotifications.ts";
 import { routeHref } from "../../app/router.ts";
@@ -139,6 +140,7 @@ export function SettingsScreen() {
               }}
             />
           </SettingRow>
+          {data.autostart ? <AutostartRow autostart={data.autostart} /> : null}
         </SettingsSection>
 
         <SettingsSection title="统计规则" note="改动后所有页面立即按新规则重新计算">
@@ -235,6 +237,51 @@ export function SettingsScreen() {
         </SettingsSection>
       </div>
     </>
+  );
+}
+
+function AutostartRow({ autostart }: { autostart: NonNullable<TrackerData["autostart"]> }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [run, , message] = useAction();
+
+  useEffect(() => {
+    const read = () =>
+      void run(async () => {
+        setOn(await autostart.isOn());
+        return "";
+      });
+    read();
+    // Task Manager can change it while this page is open. The page itself gets no focus event when the window comes
+    // back from the tray, so listen to the window.
+    const listening = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+      if (focused) read();
+    });
+    return () => void listening.then((stop) => stop());
+  }, [autostart, run]);
+
+  return (
+    <SettingRow
+      label="开机时启动"
+      help={
+        <>
+          登录 Windows 后直接收在托盘里，不打开窗口
+          {message ? <span style={{ display: "block", color: "var(--negative)" }}>{message}</span> : null}
+        </>
+      }
+    >
+      {on === null ? null : (
+        <Switch
+          label="开机时启动"
+          checked={on}
+          onChange={(next) =>
+            void run(async () => {
+              setOn(await autostart.set(next));
+              return "";
+            })
+          }
+        />
+      )}
+    </SettingRow>
   );
 }
 

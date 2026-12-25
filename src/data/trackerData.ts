@@ -189,6 +189,8 @@ export interface TrackerData {
   dismissRestoreReport?(): void;
   /** Everything worth backing up, as a JSON-serializable value. */
   backup?(): unknown;
+  /** Starting with Windows, as Windows has it registered; Task Manager can change it too. */
+  autostart?: { isOn(): Promise<boolean>; set(on: boolean): Promise<boolean> };
 }
 
 /** Whether the source can read the stats folder right now (browser folder access). */

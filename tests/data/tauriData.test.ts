@@ -71,12 +71,20 @@ function savedData(): AppData {
 function fakeBackend(data: AppData = savedData()) {
   const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
   const handlers = new Map<string, (payload: unknown) => void>();
+  /** What Windows has registered; the player can change it outside the app. */
+  const windows = { autostart: false };
   let nextId = Math.max(0, ...data.runs.map((run) => run.id)) + 1;
   const backend: TauriBackend = {
     async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
       calls.push({ command, args });
       const result = (() => {
         switch (command) {
+          case "plugin:autostart|is_enabled":
+            return windows.autostart;
+          case "plugin:autostart|enable":
+          case "plugin:autostart|disable":
+            windows.autostart = command === "plugin:autostart|enable";
+            return null;
           case "data_load":
             return structuredClone(data);
           case "import_status":
@@ -135,6 +143,7 @@ function fakeBackend(data: AppData = savedData()) {
     backend,
     calls,
     data,
+    windows,
     emit: (event: string, payload: unknown) => handlers.get(event)?.(payload),
     called: (command: string) => calls.filter((call) => call.command === command),
     addRun: (run: StoredRun) => data.runs.push({ ...run, id: nextId++ }),
@@ -163,6 +172,19 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
     },
   };
 }
+
+test("starting with Windows follows what Windows has registered", async () => {
+  const fake = fakeBackend();
+  const { autostart } = await loaded(fake);
+  assert.equal(await autostart!.isOn(), false);
+  assert.equal(await autostart!.set(true), true);
+  assert.equal(await autostart!.isOn(), true);
+  // Turned off in Task Manager.
+  fake.windows.autostart = false;
+  assert.equal(await autostart!.isOn(), false);
+  assert.equal(await autostart!.set(true), true);
+  assert.equal(await autostart!.set(false), false);
+});
 
 test("builds the snapshot from the database", async () => {
   const fake = fakeBackend();
