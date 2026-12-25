@@ -34,21 +34,37 @@ export function scenarioMatchesRecord(scenarioName: string, record: ScoreRecord)
   return sameScenario(scenarioName, record.scenario) || sameScenario(scenarioName, record.rawScenario || "");
 }
 
-export function findBenchmarkScenarioKey(value: unknown, scenarios: BenchmarkScenario[], options: { loose?: boolean } = {}): string | null {
+export function findBenchmarkScenarioKey(value: unknown, scenarios: BenchmarkScenario[]): string | null {
   const target = canonicalScenario(value);
   if (!target) return null;
-  const scenarioKeys = scenarios.map((item) => ({ key: canonicalScenario(item.name), name: item.name }));
-  const exact = scenarioKeys.find((item) => item.key === target);
-  if (exact) return exact.key;
-  if (!options.loose) return null;
-  const loose = scenarioKeys.find((item) => item.key.includes(target) || target.includes(item.key));
-  return loose?.key || null;
+  return scenarios.some((item) => canonicalScenario(item.name) === target) ? target : null;
 }
 
-export function findBenchmarkScenarioName(value: unknown, scenarios: BenchmarkScenario[], options: { loose?: boolean } = {}): string | null {
-  const key = findBenchmarkScenarioKey(value, scenarios, options);
+export function findBenchmarkScenarioName(value: unknown, scenarios: BenchmarkScenario[]): string | null {
+  const key = findBenchmarkScenarioKey(value, scenarios);
   if (!key) return null;
   return scenarios.find((item) => canonicalScenario(item.name) === key)?.name || null;
+}
+
+/** Difficulties scenario names end in: Viscose's Easier to Expert (benchmarkFallback.ts), and Voltaic's Easy. */
+const DIFFICULTY_SUFFIX = /\s+(Easier|Easy|Medium|Hard|Expert)$/i;
+
+function splitDifficulty(value: string): { base: string; difficulty: string | null } {
+  const name = normalizeScenarioName(value).replace(/^VT\s+/i, "");
+  return { base: canonicalScenario(name.replace(DIFFICULTY_SUFFIX, "")), difficulty: name.match(DIFFICULTY_SUFFIX)?.[1].toLowerCase() ?? null };
+}
+
+/**
+ * The benchmark scenario a raw name very likely means: the only one with the same name apart from
+ * a leading "VT" and a trailing difficulty. Two different difficulties are two different scenarios.
+ */
+export function suggestScenarioName(rawName: string, scenarios: BenchmarkScenario[]): string | null {
+  const raw = splitDifficulty(rawName);
+  if (!raw.base) return null;
+  const matches = scenarios.filter((item) => splitDifficulty(item.name).base === raw.base);
+  if (matches.length !== 1) return null;
+  const { difficulty } = splitDifficulty(matches[0].name);
+  return raw.difficulty && difficulty && raw.difficulty !== difficulty ? null : matches[0].name;
 }
 
 export function findRecordBenchmarkScenarioKey(record: ScoreRecord, scenarios: BenchmarkScenario[]): string | null {

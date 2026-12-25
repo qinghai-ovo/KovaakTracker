@@ -38,6 +38,29 @@ test("data: statuses, filters and unmatched scenarios", () => {
   assert.equal(view.unmatched.find((item) => item.rawName === "1wall6targets TE")!.suggestion, null);
 });
 
+test("data: a match is suggested only when the names differ by a leading VT or a trailing difficulty", () => {
+  const suggestions = (benchmark: string[], rawNames: string[]) => {
+    const records = rawNames.map((scenario, i) => ({ id: `r${i}`, scenario, score: 100, date: "2026-11-03T20:00:00", source: "csv" as const }));
+    const view = dataScreen({ scenarios: benchmark.map((name) => ({ name, rankMaxes: [50, 100] })), rankColors, records, exclusions: {}, aliases: {} });
+    return Object.fromEntries(view.unmatched.map((item) => [item.rawName, item.suggestion]));
+  };
+  const benchmark = ["Whisphere Viscose Easier", "PGTI Voltaic Easy Smoother", "Smoothsphere Viscose Easier", "Controlsphere", "场景"];
+
+  assert.deepEqual(suggestions(benchmark, ["VT Whisphere Viscose Easier", "Smoothsphere Viscose", "VT Controlsphere Expert"]), {
+    "VT Whisphere Viscose Easier": "Whisphere Viscose Easier",
+    "Smoothsphere Viscose": "Smoothsphere Viscose Easier",
+    "VT Controlsphere Expert": "Controlsphere",
+  });
+  assert.deepEqual(suggestions(benchmark, ["Whisphere", "PGTI Voltaic Easy", "Controlsphere 90%", "其他"]), {
+    Whisphere: null,
+    "PGTI Voltaic Easy": null,
+    "Controlsphere 90%": null,
+    其他: null,
+  });
+  assert.deepEqual(suggestions(benchmark, ["Smoothsphere Viscose Medium"]), { "Smoothsphere Viscose Medium": null }, "the same scenario at another difficulty has its own scores");
+  assert.deepEqual(suggestions(["Pasu Easy", "Pasu Hard"], ["VT Pasu"]), { "VT Pasu": null }, "two scenarios fit");
+});
+
 test("data: a confirmed alias makes runs count toward the scenario", () => {
   const { scenarios, records } = todayFixture();
   const extra = unmatchedRecords();

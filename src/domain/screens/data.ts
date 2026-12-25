@@ -1,7 +1,7 @@
 import { buildRecordExclusions, countsTowardMetrics, recordKey } from "../exclusions.ts";
 import { chronological } from "../metrics.ts";
 import { rankIndexForScore } from "../rank.ts";
-import { findBenchmarkScenarioName } from "../scenario.ts";
+import { findBenchmarkScenarioName, suggestScenarioName } from "../scenario.ts";
 import type { BenchmarkScenario, RecordExclusion, ScoreRecord } from "../types.ts";
 import { rankNames, resolveSettings, UNRANKED_NAME, type ScreenSettings } from "./shared.ts";
 
@@ -38,7 +38,7 @@ export interface DataRecordView {
 export interface UnmatchedScenarioView {
   rawName: string;
   count: number;
-  /** Likely benchmark scenario (loose name match), if any. */
+  /** The benchmark scenario the name very likely means, if any. */
   suggestion: string | null;
 }
 
@@ -62,10 +62,6 @@ export interface DataInput {
 /** Benchmark scenario a raw scenario name belongs to: confirmed alias first, then an exact name match. */
 export function resolveScenarioName(rawName: string, scenarios: BenchmarkScenario[], aliases: ScenarioAliases): string | null {
   return aliases[rawName] ?? findBenchmarkScenarioName(rawName, scenarios);
-}
-
-export function suggestScenarioName(rawName: string, scenarios: BenchmarkScenario[]): string | null {
-  return findBenchmarkScenarioName(rawName, scenarios, { loose: true });
 }
 
 export function dataScreen(input: DataInput): DataView {
