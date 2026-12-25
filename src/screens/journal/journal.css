@@ -36,6 +36,11 @@
 
 .journal-mood { display: flex; align-items: center; gap: 10px; }
 
+.journal-setup { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.journal-setup__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.journal-setup__value { font-size: 14px; overflow-wrap: anywhere; white-space: pre-line; }
+.journal-setup__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
 .journal-headtools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 
 .weekly-review { gap: 20px; }
