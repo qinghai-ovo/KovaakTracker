@@ -277,6 +277,8 @@ export function createTauriData({
     }, 30_000);
   }
 
+  const autostartIsOn = () => backend.invoke<boolean>("plugin:autostart|is_enabled");
+
   async function runImport(command: "stats_dir_set" | "import_rescan", args: Record<string, unknown>, dir: string): Promise<string> {
     const summary = await backend.invoke<ImportSummary>(command, args);
     await fetchNewRuns();
@@ -286,6 +288,13 @@ export function createTauriData({
   return {
     ...core.data,
     selectBenchmark: (name) => core.change({ type: "selectBenchmark", name }),
+    autostart: {
+      isOn: autostartIsOn,
+      async set(on) {
+        await backend.invoke(on ? "plugin:autostart|enable" : "plugin:autostart|disable");
+        return autostartIsOn();
+      },
+    },
     async chooseStatsFolder() {
       await ready;
       const path = await backend.pickDirectory(core.state.statsDir || undefined);
