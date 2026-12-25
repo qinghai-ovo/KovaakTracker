@@ -73,13 +73,17 @@ export function dataScreen(input: DataInput): DataView {
   const names = rankNames(input.rankColors);
   const thresholdsByName = new Map(input.scenarios.map((scenario) => [scenario.name, scenario.rankMaxes || []]));
 
+  const resolved = new Map<string, string | null>();
   const groups = new Map<string, ScoreRecord[]>();
   const unmatchedGroups = new Map<string, ScoreRecord[]>();
   input.records.forEach((record) => {
-    const name = resolveScenarioName(record.scenario, input.scenarios, input.aliases);
+    if (!resolved.has(record.scenario)) resolved.set(record.scenario, resolveScenarioName(record.scenario, input.scenarios, input.aliases));
+    const name = resolved.get(record.scenario);
     const target = name ? groups : unmatchedGroups;
     const key = name ?? record.scenario;
-    target.set(key, [...(target.get(key) || []), record]);
+    const group = target.get(key);
+    if (group) group.push(record);
+    else target.set(key, [record]);
   });
 
   const views: DataRecordView[] = [];
@@ -116,7 +120,9 @@ export function dataScreen(input: DataInput): DataView {
   };
   groups.forEach((records, name) => pushGroup(name, records));
   unmatchedGroups.forEach((records) => pushGroup(null, records));
-  views.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  // Each date is parsed once: inside the comparison this took longer than the rest of the screen.
+  const times = new Map(views.map((view) => [view, new Date(view.date).getTime()]));
+  views.sort((a, b) => times.get(b)! - times.get(a)!);
 
   const hidden = new Set(input.hiddenScenarios);
   const unmatched = [...unmatchedGroups]
