@@ -174,7 +174,7 @@ export interface TrackerData {
   rescanStatsFolder?(options?: { full?: boolean }): Promise<string>;
   /** Import CSV files picked through a plain file input (browsers without a folder picker). */
   importCsvFiles?(files: File[], folderName?: string): Promise<string>;
-  /** Fetch the benchmark list and the selected difficulty's rank thresholds. */
+  /** Fetch the benchmark list and the rank thresholds of every followed difficulty; the active one stays active. */
   syncBenchmark?(): Promise<string>;
   selectBenchmark?(name: string): void;
   /** Restore a backup exported by this app or the classic app. */

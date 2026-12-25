@@ -36,6 +36,13 @@
 .bench-card.drop-after::after { right: -7px; }
 .bench-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; }
 .bench-card__row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+/* Keeps 综合段位 level with the sync button when a neighbour makes the card taller. */
+.bench-card__row:last-child { margin-top: auto; }
+/* A sibling laid over the card's last row: a button can't sit inside the card's own button. */
+.bench-card__sync { position: absolute; right: 0; bottom: 0; padding: 10px 16px 14px 8px; border-radius: 16px; font-size: 12px; color: var(--faint); }
+.bench-card__sync:disabled { cursor: default; }
+.bench-card__sync-action { font-weight: 500; color: var(--accent); }
+.bench-card__sync:hover .bench-card__sync-action { color: var(--accent-hover); }
 .bench-card__name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bench-card__grip { margin-left: auto; align-self: center; display: grid; place-items: center; color: var(--faint); cursor: grab; opacity: 0; transition: opacity 0.12s; }
 .bench-card:hover .bench-card__grip, .bench-card:focus-within .bench-card__grip, .bench-card.is-dragging .bench-card__grip { opacity: 1; }
