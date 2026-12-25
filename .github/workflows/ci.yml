@@ -26,6 +26,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # The runner is on UTC, where reading a local time as UTC changes nothing.
+      - name: Unit tests in a non-UTC time zone
+        run: npm test
+        env:
+          TZ: Asia/Tokyo
+
       - name: Typecheck
         run: npm run typecheck
 
