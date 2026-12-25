@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     if (!this.state.error) return this.props.children;
     return (
       <section className="card" role="alert" style={{ maxWidth: 560 }}>
-        <h2 className="card__title">这个页面出错了</h2>
+        <h1 className="card__title">这个页面出错了</h1>
         <span className="small muted" style={{ fontFamily: "var(--font-mono)", wordBreak: "break-word" }}>
           {this.state.error.message}
         </span>

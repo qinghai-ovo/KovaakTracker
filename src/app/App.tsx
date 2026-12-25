@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { DataScreen } from "../screens/data/DataScreen.tsx";
 import { JournalScreen } from "../screens/journal/JournalScreen.tsx";
 import { MapScreen } from "../screens/map/MapScreen.tsx";
@@ -11,9 +11,12 @@ import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { useSnapshot, useTrackerData } from "./data.tsx";
 import { useRunNotifications } from "./useRunNotifications.ts";
 import { useRoute } from "./router.ts";
+import { usePageFocus } from "./usePageFocus.ts";
 
 export function App() {
   const route = useRoute();
+  const main = useRef<HTMLElement>(null);
+  usePageFocus(main, route.name);
   useRunNotifications(useTrackerData());
   const snapshot = useSnapshot();
 
@@ -34,8 +37,11 @@ export function App() {
 
   return (
     <div className={snapshot.preferences.showInRank ? "app" : "app hide-in-rank"}>
+      <button type="button" className="btn-primary skip-link" onClick={() => main.current?.focus()}>
+        跳到正文
+      </button>
       <AppNav active={route.name} snapshot={snapshot} />
-      <main className="app__main">
+      <main ref={main} className="app__main" tabIndex={-1}>
         <SampleDataNotice snapshot={snapshot} />
         <StorageWarning snapshot={snapshot} />
         <RestoreReportNotice snapshot={snapshot} />
