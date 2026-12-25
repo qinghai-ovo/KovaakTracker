@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { StableWindow } from "../../domain/metrics.ts";
 import type { SuspiciousPolicy } from "../../domain/exclusions.ts";
 import type { SetupProfile } from "../../domain/types.ts";
+import { isTauri } from "@tauri-apps/api/core";
+import { version } from "../../../package.json";
 import { useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { trackedId } from "../../data/trackerData.ts";
 import { useAction } from "../../app/useAction.ts";
@@ -12,6 +14,7 @@ import { fmtDateTime } from "../../ui/format.ts";
 import "./settings.css";
 
 const UNAVAILABLE = "示例数据里不可用";
+const REPOSITORY = "https://github.com/qinghai-ovo/KovaakTracker";
 
 export function SettingsScreen() {
   const data = useTrackerData();
@@ -214,6 +217,22 @@ export function SettingsScreen() {
             前往数据页
           </a>
         </section>
+
+        <SettingsSection title="关于">
+          <SettingRow label="Kovaak Tracker">
+            <span className="small muted">版本 {version}</span>
+          </SettingRow>
+          <SettingRow label="项目主页">
+            {/* Opening the player's browser from the desktop window would need the opener plugin. */}
+            {isTauri() ? (
+              <span className="mono small">{REPOSITORY}</span>
+            ) : (
+              <a className="btn-link" href={REPOSITORY} target="_blank" rel="noreferrer">
+                {REPOSITORY}
+              </a>
+            )}
+          </SettingRow>
+        </SettingsSection>
       </div>
     </>
   );
