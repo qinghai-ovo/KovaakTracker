@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { csvSetup, daySetupValue, filterTimeline, journalScreen, type HeatCell, type JournalBlock, type SetupSource } from "../../domain/screens/journal.ts";
 import type { SetupProfile } from "../../domain/types.ts";
 import type { MoodKey, TrackerSnapshot } from "../../data/trackerData.ts";
@@ -75,13 +75,13 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
           <Segmented label="日志粒度" options={MODES} value={mode} onChange={setMode} />
           {mode === "day" ? (
         <div className="journal-daynav">
-          <button type="button" className="journal-daynav__btn" aria-label="上一个训练日" disabled={!previousDay} onClick={() => previousDay && navigate("journal", previousDay)}>
+          <button type="button" className="journal-daynav__btn" aria-label="上一个训练日" aria-disabled={!previousDay} onClick={() => previousDay && navigate("journal", previousDay)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
-          <span style={{ fontSize: 15, fontWeight: 600, minWidth: 120, textAlign: "center" }}>{fmtDayHeader(view.selectedDay)}</span>
-          <button type="button" className="journal-daynav__btn" aria-label="下一个训练日" disabled={!nextDay} onClick={() => nextDay && navigate("journal", nextDay)}>
+          <span role="status" style={{ fontSize: 15, fontWeight: 600, minWidth: 120, textAlign: "center" }}>{fmtDayHeader(view.selectedDay)}</span>
+          <button type="button" className="journal-daynav__btn" aria-label="下一个训练日" aria-disabled={!nextDay} onClick={() => nextDay && navigate("journal", nextDay)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M9 6l6 6-6 6" />
             </svg>
@@ -170,16 +170,31 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   );
 }
 
+/** Days an arrow key moves by: a column is a week. */
+const ARROW_DAYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+
 function Heatmap({ weeks, selected }: { weeks: HeatCell[][]; selected: string }) {
   const scroller = useRef<HTMLDivElement>(null);
+  // Tab stops at one day only, the arrow keys go to the others.
+  const [cursor, setCursor] = useState(selected);
+  useEffect(() => setCursor(selected), [selected]);
+  const days = weeks.flat().filter((cell) => cell.minutes !== null).map((cell) => cell.dayKey);
+  const tabStop = days.includes(cursor) ? cursor : days.at(-1);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = ARROW_DAYS[event.key];
+    if (!step || event.altKey) return;
+    event.preventDefault();
+    const buttons = [...scroller.current!.querySelectorAll<HTMLElement>("button:enabled")];
+    buttons[buttons.indexOf(event.target as HTMLElement) + step]?.focus();
+  };
   // On narrow screens the calendar scrolls; start at the most recent weeks.
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
   }, []);
   let previousMonth = "";
   return (
-    <section className="card journal-heatmap" aria-label={`最近 ${weeks.length} 周训练日历`}>
-      <div className="heatmap" ref={scroller}>
+    <section className="card journal-heatmap" aria-label={`最近 ${weeks.length} 周训练日历，按方向键选日子`}>
+      <div className="heatmap" ref={scroller} onKeyDown={onKeyDown}>
         <div className="heatmap__days" aria-hidden="true">
           {["一", "", "三", "", "五", "", "日"].map((label, index) => (
             <span key={index}>{label}</span>
@@ -198,9 +213,12 @@ function Heatmap({ weeks, selected }: { weeks: HeatCell[][]; selected: string })
                   type="button"
                   className={cell.dayKey === selected ? "heatmap__cell is-selected" : "heatmap__cell"}
                   disabled={cell.minutes === null}
+                  tabIndex={cell.dayKey === tabStop ? 0 : -1}
+                  aria-pressed={cell.dayKey === selected}
                   style={{ background: cell.minutes === null ? "transparent" : heatColor(cell.minutes) }}
                   aria-label={`${fmtDayHeader(cell.dayKey)}，${cell.minutes === null ? "未到" : cell.minutes ? `训练 ${cell.minutes} 分钟` : "没有训练"}`}
                   onClick={() => navigate("journal", cell.dayKey)}
+                  onFocus={() => setCursor(cell.dayKey)}
                 />
               ))}
             </div>
@@ -255,11 +273,11 @@ function TimelineMarker({ time, title, meta }: { time: string | null; title: str
 }
 
 function TimelineBlock({ block, styles }: { block: JournalBlock; styles: RankStyle[] }) {
-  const color = rankStyleAt(styles, block.rankIndex).ink;
+  const { ink: color, name: rankName } = rankStyleAt(styles, block.rankIndex);
   return (
     <li className="timeline__item">
       <span className="timeline__time mono">{fmtClock(block.start)}</span>
-      <span className="timeline__dot" style={{ background: color, borderColor: color }} />
+      <span className="timeline__dot" role="img" aria-label={rankName} title={rankName} style={{ background: color, borderColor: color }} />
       <div className="timeline__body">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 10px" }}>
           <span style={{ fontSize: 14, fontWeight: 600 }}>{block.scenarioName}</span>
@@ -281,6 +299,7 @@ function TimelineBlock({ block, styles }: { block: JournalBlock; styles: RankSty
               }}
             >
               {run.score}
+              {run.counts ? null : <span className="visually-hidden">（不计入）</span>}
             </span>
           ))}
         </div>
@@ -343,7 +362,7 @@ function SetupCard({ snapshot, dayKey, entered, onChange }: SetupCardProps) {
               );
             })}
           </div>
-          <button type="button" className="btn-secondary" disabled={!Object.keys(entered).length} onClick={() => onChange({})}>
+          <button type="button" className="btn-secondary" aria-disabled={!Object.keys(entered).length} onClick={() => onChange({})}>
             清除单日覆盖
           </button>
         </>

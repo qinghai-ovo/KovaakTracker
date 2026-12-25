@@ -97,7 +97,7 @@ export function SettingsScreen() {
               </>
             }
           >
-            <button type="button" className="btn-secondary" disabled={!data.syncBenchmark || syncing} title={data.syncBenchmark ? "从 EVXL 和 KovaaK 读取场景与段位线" : UNAVAILABLE} onClick={() => void runSync(() => data.syncBenchmark!())}>
+            <button type="button" className="btn-secondary" aria-label="立即同步段位线" disabled={!data.syncBenchmark} aria-disabled={syncing} title={data.syncBenchmark ? "从 EVXL 和 KovaaK 读取场景与段位线" : UNAVAILABLE} onClick={() => void runSync(() => data.syncBenchmark!())}>
               {syncing ? "同步中…" : "立即同步"}
             </button>
           </SettingRow>
@@ -113,7 +113,7 @@ export function SettingsScreen() {
               </>
             }
           >
-            <button type="button" className="btn-secondary" disabled={!data.chooseStatsFolder || choosing} title={data.chooseStatsFolder ? undefined : UNAVAILABLE} onClick={() => void runFolder(() => data.chooseStatsFolder!())}>
+            <button type="button" className="btn-secondary" aria-label={`${snapshot.statsDir ? "更换" : "选择"} stats 文件夹`} disabled={!data.chooseStatsFolder} aria-disabled={choosing} title={data.chooseStatsFolder ? undefined : UNAVAILABLE} onClick={() => void runFolder(() => data.chooseStatsFolder!())}>
               {snapshot.statsDir ? "更换" : "选择"}
             </button>
           </SettingRow>

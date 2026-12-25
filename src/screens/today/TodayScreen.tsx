@@ -3,6 +3,7 @@ import { bandSide, scenarioKey, suggestNextScenario, todayAcross, type BandSide,
 import type { StableWindow } from "../../domain/metrics.ts";
 import { trainingMinutes } from "../../domain/screens/journal.ts";
 import { sameScenario } from "../../domain/scenario.ts";
+import { announce } from "../../app/announce.ts";
 import { BenchmarkFilter } from "../../app/BenchmarkFilter.tsx";
 import { filterSources, useBenchmarkSources, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { fmtClock, fmtCnDate, fmtDayHeader, fmtDelta, fmtPercent, fmtScore, shortBenchmarkName } from "../../ui/format.ts";
@@ -66,6 +67,11 @@ export function TodayScreen({ initialScenario }: { initialScenario: string | nul
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const showSuggestion = (scenario: TodayScenarioView) => {
+    setSelected(scenarioKey(scenario));
+    announce(`正在显示 ${scenario.name}`);
+  };
+
   return (
     <>
       <header className="page-header">
@@ -93,7 +99,7 @@ export function TodayScreen({ initialScenario }: { initialScenario: string | nul
           </div>
           <div className="today-grid__side">
             {suggestion ? (
-              <SuggestionCard scenario={suggestion} styles={stylesFor(suggestion.benchmarkId)} bench={benchLabel(suggestion.benchmarkId)} onPick={() => setSelected(scenarioKey(suggestion))} />
+              <SuggestionCard scenario={suggestion} styles={stylesFor(suggestion.benchmarkId)} bench={benchLabel(suggestion.benchmarkId)} onPick={() => showSuggestion(suggestion)} />
             ) : null}
             <FeedCard view={view} stylesFor={stylesFor} onSimulate={data.simulateRun ? () => data.simulateRun?.(current.name) : undefined} />
           </div>
@@ -154,6 +160,8 @@ function Delta({ value, side, ctx, neutral = false }: { value: number | null; si
 
 const SIDE_TEXT: Record<BandSide, string> = { above: "高于正常区间", in: "正常波动", below: "低于正常区间" };
 
+const PANEL_ID = "today-scenario";
+
 interface ScenarioTabsProps {
   view: TodayView;
   current: TodayScenarioView;
@@ -181,33 +189,36 @@ function ScenarioTabs({ view, current, onPick, benchLabel }: ScenarioTabsProps) 
   };
 
   return (
-    <div className="ks-scen" role="tablist" aria-label="今天的场景">
-      {tabs.map((scenario, index) => {
-        const key = scenarioKey(scenario);
-        const selected = key === currentKey;
-        const bench = benchLabel(scenario.benchmarkId);
-        return (
-          <button
-            key={key}
-            className="ks-scen__tab"
-            role="tab"
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
-            title={bench ? `${scenario.name} · ${bench}` : scenario.name}
-            onClick={() => onPick(key)}
-            onKeyDown={(event) => onKey(event, index)}
-          >
-            <span className="ks-scen__name">
-              {scenario.name}
-              {bench ? <span className="ks-scen__bench">{bench.split(" · ")[1]}</span> : null}
-            </span>
-            <span className="ks-scen__row">
-              <span className="ks-scen__best">{fmtScore(scenario.todayBest)}</span>
-              <TabStatus scenario={scenario} />
-            </span>
-          </button>
-        );
-      })}
+    <div className="ks-scen">
+      <div className="ks-scen__tabs" role="tablist" aria-label="今天的场景">
+        {tabs.map((scenario, index) => {
+          const key = scenarioKey(scenario);
+          const selected = key === currentKey;
+          const bench = benchLabel(scenario.benchmarkId);
+          return (
+            <button
+              key={key}
+              className="ks-scen__tab"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={PANEL_ID}
+              tabIndex={selected ? 0 : -1}
+              title={bench ? `${scenario.name} · ${bench}` : scenario.name}
+              onClick={() => onPick(key)}
+              onKeyDown={(event) => onKey(event, index)}
+            >
+              <span className="ks-scen__name">
+                {scenario.name}
+                {bench ? <span className="ks-scen__bench">{bench.split(" · ")[1]}</span> : null}
+              </span>
+              <span className="ks-scen__row">
+                <span className="ks-scen__best">{fmtScore(scenario.todayBest)}</span>
+                <TabStatus scenario={scenario} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
       {others.length ? (
         <label className="ks-scen__more">
           <select className="select" value="" aria-label="查看其他场景" onChange={(event) => event.target.value && onPick(event.target.value)}>
@@ -245,7 +256,7 @@ function TabStatus({ scenario }: { scenario: TodayScenarioView }) {
 
 function ScoreHero({ scenario, styles, bench }: { scenario: TodayScenarioView; styles: RankStyle[]; bench: string | null }) {
   return (
-    <section className="card ks-hero" aria-label={`${scenario.name}：水平与目标`}>
+    <section id={PANEL_ID} role="tabpanel" className="card ks-hero" aria-label={`${scenario.name}：水平与目标`}>
       <div className="ks-hero__top">
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <span className="eyebrow">
@@ -838,12 +849,13 @@ function FeedCard({ view, stylesFor, onSimulate }: { view: TodayView; stylesFor:
       {view.feed.length ? (
         view.feed.slice(0, 7).map((run) => {
           const info = tag(run);
+          const rank = rankStyleAt(stylesFor(run.benchmarkId), run.rankIndex);
           return (
             <div key={run.key} className="feed-row">
               <span className="mono faint" style={{ fontSize: 11, width: 38, flex: "none" }}>
                 {fmtClock(run.date)}
               </span>
-              <span className="feed-row__dot" style={{ background: run.counts ? rankStyleAt(stylesFor(run.benchmarkId), run.rankIndex).ink : "var(--faint)" }} />
+              <span className="feed-row__dot" role="img" aria-label={rank.name} title={rank.name} style={{ background: run.counts ? rank.ink : "var(--faint)" }} />
               <span className="feed-row__name">{run.scenarioName}</span>
               <span className="mono" style={{ fontSize: 13, color: run.counts ? "var(--text)" : "var(--faint)", textDecoration: run.counts ? "none" : "line-through" }}>
                 {run.score}
@@ -870,6 +882,8 @@ function FeedCard({ view, stylesFor, onSimulate }: { view: TodayView; stylesFor:
 function RunToast({ toast, view }: { toast: { scenario: string; score: number }; view: TodayView }) {
   const scenario = view.scenarios.find((item) => sameScenario(item.name, toast.scenario));
   const run = scenario?.runs.filter((item) => item.score === toast.score).at(-1);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => announce(box.current!.innerText), []);
   let verdict: ReactNode = null;
   if (scenario && run) {
     if (!run.counts) verdict = <span style={{ fontWeight: 500 }}>{run.suspicious ? "可疑，不计入统计" : "不计入统计"}</span>;
@@ -901,7 +915,7 @@ function RunToast({ toast, view }: { toast: { scenario: string; score: number };
     }
   }
   return (
-    <div className="ks-toast" role="status">
+    <div ref={box} className="ks-toast">
       <span className="ks-toast__score">{toast.score}</span>
       <span className="ks-toast__text">
         <span className="ks-toast__name">已自动导入 · {scenario?.name ?? toast.scenario}</span>

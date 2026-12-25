@@ -13,7 +13,7 @@ export function SampleDataNotice({ snapshot }: { snapshot: TrackerSnapshot }) {
         <span style={{ fontSize: 14, fontWeight: 600 }}>示例数据：场景、分数和段位线都是虚构的</span>
         <span className="small muted">这里不是你的成绩，也不是 benchmark 的真实段位线。</span>
       </div>
-      <a className="btn-secondary" style={{ display: "inline-flex", alignItems: "center" }} href={`${window.location.pathname}${window.location.hash}`}>
+      <a className="btn-secondary" href={`${window.location.pathname}${window.location.hash}`}>
         看我的数据
       </a>
     </section>
@@ -29,7 +29,7 @@ export function StorageWarning({ snapshot }: { snapshot: TrackerSnapshot }) {
         <span style={{ fontSize: 14, fontWeight: 600 }}>有数据没有保存</span>
         <span className="small muted">{snapshot.storageWarning}</span>
       </div>
-      <a className="btn-secondary" style={{ display: "inline-flex", alignItems: "center" }} href={routeHref("data")}>
+      <a className="btn-secondary" href={routeHref("data")}>
         去导出备份
       </a>
     </section>
@@ -50,7 +50,7 @@ export function DataNotice({ snapshot }: { snapshot: TrackerSnapshot }) {
   // Moving over from the browser version only makes sense before the desktop app has any runs.
   const offerBackup = desktop && noRuns && Boolean(data.importBackup);
   return (
-    <section className="data-notice" role="status">
+    <section className="data-notice">
       <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 320px" }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{noThresholds ? "第一步：同步段位线" : "第二步：导入成绩"}</span>
         <span className="small muted">
@@ -73,22 +73,22 @@ export function DataNotice({ snapshot }: { snapshot: TrackerSnapshot }) {
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {noThresholds && data.syncBenchmark ? (
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(() => data.syncBenchmark!())}>
+          <button type="button" className="btn-primary" aria-disabled={busy} onClick={() => void run(() => data.syncBenchmark!())}>
             {busy ? "同步中…" : "同步段位线"}
           </button>
         ) : canPick ? (
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(() => data.chooseStatsFolder!())}>
+          <button type="button" className="btn-primary" aria-disabled={busy} onClick={() => void run(() => data.chooseStatsFolder!())}>
             {busy ? "导入中…" : "选择 stats 文件夹"}
           </button>
         ) : (
-          <a className="btn-primary" style={{ display: "inline-flex", alignItems: "center" }} href={routeHref("data")}>
+          <a className="btn-primary" href={routeHref("data")}>
             前往数据页
           </a>
         )}
         {offerBackup ? (
           <BackupImportButton snapshot={snapshot} label="导入浏览器版备份" busy={busy} onImport={(file) => void run(() => data.importBackup!(file))} />
         ) : null}
-        <a className="btn-secondary" style={{ display: "inline-flex", alignItems: "center" }} href="?demo">
+        <a className="btn-secondary" href="?demo">
           先看示例数据
         </a>
       </div>

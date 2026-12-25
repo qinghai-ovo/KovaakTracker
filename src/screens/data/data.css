@@ -7,6 +7,7 @@
 
 .data-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .data-records { flex: 999 1 620px; min-width: 0; }
+.data-records .segmented { flex-wrap: wrap; }
 .data-aside { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 
 .data-table-wrap { overflow-x: auto; margin: 0 -8px; }
@@ -32,5 +33,3 @@
 .data-unmatched__name { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .data-unmatched__actions { display: flex; align-items: center; gap: 10px; }
 .data-failed { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
-
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
