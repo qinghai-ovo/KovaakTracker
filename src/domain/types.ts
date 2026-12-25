@@ -8,6 +8,8 @@ export interface ScoreRecord {
   date: string;
   note?: string;
   source?: RecordSource;
+  /** The player restarted the run before its end, so the score is of a part of it. */
+  restarted?: boolean;
   metadata?: CsvMetadata;
 }
 

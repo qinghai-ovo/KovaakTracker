@@ -88,6 +88,23 @@ export function parseKovaakDateFromFileName(fileName: string): Date | null {
   return date;
 }
 
+const TIME_OF_DAY = /^([0-9]{1,2}):([0-9]{1,2}):([0-9]{1,2}(?:\.[0-9]+)?)$/;
+
+/**
+ * Whether the player restarted the run before its end. KovaaK then writes the file with the start
+ * of the next try as "Challenge Start" (a bare time of day), the moment in the file name. In a
+ * full run it is the run's own start, a run length earlier.
+ */
+function isRestarted(challengeStart: string, fileNameDate: Date | null): boolean {
+  const start = challengeStart.trim().match(TIME_OF_DAY);
+  if (!start || !fileNameDate) return false;
+  const [, hour, minute, second] = start.map(Number);
+  const saved = fileNameDate.getHours() * 3600 + fileNameDate.getMinutes() * 60 + fileNameDate.getSeconds();
+  const apart = Math.abs(saved - (hour * 3600 + minute * 60 + second));
+  // The two can fall on either side of midnight.
+  return Math.min(apart, 86400 - apart) <= 2;
+}
+
 export interface ParseKovaakCsvOptions {
   matchScenarioName?: (name: string) => string | null;
 }
@@ -138,6 +155,7 @@ export function parseKovaakCsvWithStatus(text: string, fileName: string, lastMod
   const fileNameDate = parseKovaakDateFromFileName(fileName);
   const csvDate = parseKovaakDate(dateText);
   const date = fileNameDate || csvDate || new Date(lastModified || Date.now());
+  const restarted = isRestarted(pick(byHeader, ["challenge start"]) || pick(byKeyValue, ["challenge start"]), fileNameDate);
   const matchedScenarioName = matchScenarioName(scenarioName);
   const matchedScenario = matchedScenarioName || scenarioName;
   const rawMetadata = buildRawMetadata(byKeyValue, byHeader);
@@ -157,6 +175,7 @@ export function parseKovaakCsvWithStatus(text: string, fileName: string, lastMod
       date: date.toISOString(),
       note: fileName,
       source: "csv",
+      ...(restarted ? { restarted } : {}),
       metadata: {
         sourceFile: fileName,
         sourceType: "csv",
