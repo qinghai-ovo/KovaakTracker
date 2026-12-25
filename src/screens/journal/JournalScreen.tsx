@@ -236,6 +236,7 @@ function TimelineBlock({ block, styles }: { block: JournalBlock; styles: RankSty
           </span>
           {block.personalBestGain !== null ? <span className="tag tag--pb">PB +{fmtScore(block.personalBestGain)}</span> : null}
           {block.suspiciousIgnored ? <span className="tag">{block.suspiciousIgnored} 局可疑 · 已忽略</span> : null}
+          {block.restartedRuns ? <span className="tag">{block.restartedRuns} 局中途重开 · 已忽略</span> : null}
         </div>
         <div className="timeline__scores mono">
           {block.runs.map((run, index) => (

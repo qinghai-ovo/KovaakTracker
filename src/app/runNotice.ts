@@ -24,9 +24,9 @@ export function runNotice(record: ScoreRecord, snapshot: TrackerSnapshot): RunNo
 /** How recent a run must be to be announced; catching up on a folder brings in old ones too. */
 export const FRESH_MS = 15 * 60_000;
 
-/** The runs worth a notification: just played, at most the last three. */
+/** The runs worth a notification: just played to the end, at most the last three. */
 export function freshRuns(records: ScoreRecord[], now: Date): ScoreRecord[] {
-  return records.filter((record) => new Date(record.date).getTime() >= now.getTime() - FRESH_MS).slice(-3);
+  return records.filter((record) => !record.restarted && new Date(record.date).getTime() >= now.getTime() - FRESH_MS).slice(-3);
 }
 
 /** In a browser: notify only while the player is elsewhere (the page is hidden or not in front). */

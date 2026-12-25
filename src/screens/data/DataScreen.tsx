@@ -40,6 +40,7 @@ const STATUS_LOOK: Record<RecordStatus, { label: string; className: string }> = 
   "suspicious-ignored": { label: "可疑 · 已忽略", className: "status status--warn" },
   "suspicious-counted": { label: "可疑 · 已计入", className: "status status--warn" },
   ignored: { label: "已忽略", className: "status status--off" },
+  restarted: { label: "中途重开 · 已忽略", className: "status status--off" },
   kept: { label: "已确认", className: "status" },
 };
 

@@ -18,6 +18,8 @@ export type RecordStatus =
   | "suspicious-counted"
   /** Ignored by the user, or a zero score. */
   | "ignored"
+  /** Restarted before the end and left out, until the user brings it back. */
+  | "restarted"
   /** A flagged run the user confirmed as valid. */
   | "kept";
 
@@ -94,7 +96,8 @@ export function dataScreen(input: DataInput): DataView {
       const counts = countsTowardMetrics(record, flags, settings.suspiciousPolicy);
       const isPb = scenarioName !== null && counts && best !== null && record.score > best;
       let status: RecordStatus = "ok";
-      if (flag?.status === "excluded") status = "ignored";
+      if (flag?.reason === "restarted") status = "restarted";
+      else if (flag?.status === "excluded") status = "ignored";
       else if (flag?.status === "suspicious") status = counts ? "suspicious-counted" : "suspicious-ignored";
       else if (isPb) status = "pb";
       else if (flag?.status === "kept") status = "kept";

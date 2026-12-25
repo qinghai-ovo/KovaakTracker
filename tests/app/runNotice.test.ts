@@ -32,6 +32,12 @@ test("only just-played runs are announced, at most three", () => {
     ["b", "c", "d"],
   );
   assert.deepEqual(freshRuns([at(16, "x")], now), [], "catching up on old runs is quiet");
+  const restarted = (minutesAgo: number, id: string) => ({ ...at(minutesAgo, id), restarted: true });
+  assert.deepEqual(
+    freshRuns([at(5, "a"), at(4, "b"), restarted(3, "r1"), restarted(2, "r2"), at(1, "c")], now).map((record) => record.id),
+    ["a", "b", "c"],
+    "a run restarted before the end is not a finished one",
+  );
 });
 
 test("notices go out only while the player is elsewhere", () => {
