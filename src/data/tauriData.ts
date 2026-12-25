@@ -152,6 +152,7 @@ export function createTauriData({
         if (previous.aliases[rawName] !== scenarioName) write("alias_set", { alias: { rawName, scenarioName } });
       });
     }
+    if (next.hiddenScenarios !== previous.hiddenScenarios) write("setting_set", { key: SETTING.hiddenScenarios, value: next.hiddenScenarios });
     if (next.plan !== previous.plan) write("plan_save", { items: next.plan });
     if (next.settings !== previous.settings || next.preferences !== previous.preferences) {
       const before = settingRows(previous.settings, previous.preferences);
@@ -168,8 +169,8 @@ export function createTauriData({
     if (next.days !== previous.days) {
       new Set([...Object.keys(previous.days), ...Object.keys(next.days)]).forEach((dayKey) => {
         const day = next.days[dayKey];
-        // A day with neither a mood nor a note is deleted.
-        if (day !== previous.days[dayKey]) write("day_save", { day: { dayKey, mood: day?.mood ?? {}, note: day?.note ?? "" } });
+        // A day with nothing in it is deleted.
+        if (day !== previous.days[dayKey]) write("day_save", { day: { dayKey, mood: day?.mood ?? {}, note: day?.note ?? "", setup: day?.setup ?? {} } });
       });
     }
   }

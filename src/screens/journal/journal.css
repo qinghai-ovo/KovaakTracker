@@ -17,6 +17,7 @@
 
 .journal-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .journal-timeline { flex: 999 1 560px; min-width: 0; }
+.journal-scenario-select { width: auto; max-width: 100%; }
 .journal-aside { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .journal-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 0; }
 .journal-total { display: flex; flex-direction: column; gap: 4px; padding: 0 16px; border-left: 1px solid var(--line-strong); min-width: 0; }
@@ -35,6 +36,11 @@
 .tag--pb { color: var(--accent); background: rgba(14, 116, 144, 0.08); border-color: rgba(14, 116, 144, 0.4); }
 
 .journal-mood { display: flex; align-items: center; gap: 10px; }
+
+.journal-setup { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.journal-setup__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.journal-setup__value { font-size: 14px; overflow-wrap: anywhere; white-space: pre-line; }
+.journal-setup__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 .journal-headtools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 

@@ -22,7 +22,10 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 
 /// Schema migrations in order. A database's `user_version` is the number that have run on it.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_init.sql"),
+    include_str!("../../migrations/0002_day_setup.sql"),
+];
 
 /// File name of the database inside the app data folder.
 pub const DB_FILE_NAME: &str = "tracker.db";
@@ -547,6 +550,41 @@ mod tests {
             [],
         );
         assert!(second_active.is_err(), "only one benchmark is active");
+    }
+
+    #[test]
+    fn a_version_1_database_keeps_its_days_and_gains_their_setup() {
+        let path = temp_db("version-1");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+            conn.execute(
+                "INSERT INTO days (day_key, mood, note, updated_at) VALUES
+                   ('2026-11-02', '{\"sleep\":\"好\"}', '', 1), ('2026-11-03', '{}', '手腕有点紧', 2)",
+                [],
+            )
+            .unwrap();
+        }
+        let day = |key: &str, mood, note: &str| DayEntry {
+            day_key: key.into(),
+            mood,
+            note: note.into(),
+            setup: Default::default(),
+        };
+        let mut days = vec![
+            day("2026-11-02", serde_json::json!({ "sleep": "好" }), ""),
+            day("2026-11-03", serde_json::json!({}), "手腕有点紧"),
+        ];
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), MIGRATIONS.len() as i64);
+        assert_eq!(db.load_app_data().unwrap().days, days);
+
+        days[1].setup.insert("dpi".into(), "800".into());
+        db.save_day(&days[1], 3).unwrap();
+        drop(db);
+        let reopened = Db::open(&path).unwrap();
+        assert_eq!(reopened.load_app_data().unwrap().days, days);
     }
 
     #[test]

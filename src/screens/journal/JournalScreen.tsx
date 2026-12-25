@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { trainingDayKey } from "../../domain/day.ts";
-import { journalScreen, type HeatCell, type JournalBlock } from "../../domain/screens/journal.ts";
+import { csvSetup, daySetupValue, filterTimeline, journalScreen, type HeatCell, type JournalBlock, type SetupSource } from "../../domain/screens/journal.ts";
+import type { SetupProfile } from "../../domain/types.ts";
 import type { MoodKey, TrackerSnapshot } from "../../data/trackerData.ts";
 import { BenchmarkFilter } from "../../app/BenchmarkFilter.tsx";
-import { Segmented } from "../../ui/Controls.tsx";
+import { Segmented, TextField } from "../../ui/Controls.tsx";
 import { WeeklyReview } from "./WeeklyReview.tsx";
 import { combinedInput, filterSources, stylesByScenario, useBenchmarkSources, useSnapshot, useTrackerData } from "../../app/data.tsx";
 import { navigate } from "../../app/router.ts";
@@ -17,10 +17,24 @@ const MOODS: Array<[MoodKey, string, string[]]> = [
   ["warmup", "热身", ["充分", "简单", "没有"]],
 ];
 
+const SETUP_FIELDS: Array<[keyof SetupProfile, string]> = [
+  ["mouse", "鼠标"],
+  ["mousepad", "鼠标垫"],
+  ["sensitivity", "灵敏度"],
+  ["dpi", "DPI"],
+  ["fov", "FOV"],
+  ["notes", "备注"],
+];
+
+const SETUP_SOURCES: Record<SetupSource, string> = { day: "单日覆盖", csv: "读自 CSV", default: "默认配置" };
+
 const MODES: Array<{ value: "day" | "week"; label: string }> = [
   { value: "day", label: "按天" },
   { value: "week", label: "按周" },
 ];
+
+/** With more scenarios than this, a list to pick from replaces the buttons: they would push the timeline off a phone's screen. */
+const MAX_SCENARIO_BUTTONS = 6;
 
 const HEAT = ["#E8ECF2", "#C6E7EE", "#86CEDD", "#34A3BC", "#0E7490"];
 
@@ -38,13 +52,15 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
   const sources = useBenchmarkSources(snapshot);
   const [filter, setFilter] = useState("all");
   const [mode, setMode] = useState<"day" | "week">("day");
+  const [scenario, setScenario] = useState<string | null>(null);
   const shownSources = useMemo(() => filterSources(sources, filter), [sources, filter]);
   const input = useMemo(() => combinedInput(snapshot, shownSources), [snapshot, shownSources]);
   const stylesByName = useMemo(() => stylesByScenario(shownSources), [shownSources]);
   const view = useMemo(() => journalScreen({ ...input, dayKey: dayParam }), [input, dayParam]);
-  const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "" };
+  const entry = snapshot.days[view.selectedDay] ?? { mood: {}, note: "", setup: {} };
   const previousDay = [...view.trainingDays].reverse().find((day) => day < view.selectedDay) ?? null;
   const nextDay = view.trainingDays.find((day) => day > view.selectedDay) ?? (view.selectedDay < view.today ? view.today : null);
+  const timeline = filterTimeline(view.blocks, scenario);
 
   return (
     <>
@@ -85,14 +101,17 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
 
       <div className="journal-layout">
         <section className="card journal-timeline">
-          <h2 className="card__title">当天经过</h2>
+          <div className="card__head">
+            <h2 className="card__title">当天经过</h2>
+            <ScenarioFilter scenarios={timeline.scenarios} value={timeline.shown} onChange={setScenario} />
+          </div>
           {view.blocks.length ? (
             <ol className="timeline">
-              <TimelineMarker time={view.firstRunAt} title="开始训练" meta="检测到第一个成绩文件" />
-              {view.blocks.map((block, index) => (
+              {timeline.shown === null ? <TimelineMarker time={view.firstRunAt} title="开始训练" meta="检测到第一个成绩文件" /> : null}
+              {timeline.blocks.map((block, index) => (
                 <TimelineBlock key={`${index}-${block.scenarioName}-${block.start}`} block={block} styles={stylesByName.get(block.scenarioName) ?? sources[0].styles} />
               ))}
-              <TimelineMarker time={view.lastRunAt} title="结束" meta={`共 ${view.totals.minutes} 分钟`} />
+              {timeline.shown === null ? <TimelineMarker time={view.lastRunAt} title="结束" meta={`共 ${view.totals.minutes} 分钟`} /> : null}
             </ol>
           ) : (
             <div className="empty-box">
@@ -105,6 +124,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
         </section>
 
         <aside className="journal-aside">
+          {timeline.shown !== null ? <span className="small muted">以下是全天合计，不随场景筛选变化</span> : null}
           <div className="journal-totals">
             <JournalTotal
               label="训练时长"
@@ -141,7 +161,7 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
             </label>
           </section>
 
-          <SetupCard snapshot={snapshot} dayKey={view.selectedDay} />
+          <SetupCard key={view.selectedDay} snapshot={snapshot} dayKey={view.selectedDay} entered={entry.setup} onChange={(setup) => data.updateDay(view.selectedDay, { setup })} />
         </aside>
       </div>
         </>
@@ -195,6 +215,29 @@ function Heatmap({ weeks, selected }: { weeks: HeatCell[][]; selected: string })
         <span>多 · 训练分钟</span>
       </div>
     </section>
+  );
+}
+
+function ScenarioFilter({ scenarios, value, onChange }: { scenarios: string[]; value: string | null; onChange: (value: string | null) => void }) {
+  if (scenarios.length < 2) return null;
+  if (scenarios.length > MAX_SCENARIO_BUTTONS) {
+    return (
+      <select className="select journal-scenario-select" aria-label="按场景筛选" value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
+        <option value="">全部（{scenarios.length} 个场景）</option>
+        {scenarios.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div className="bench-filter" role="group" aria-label="按场景筛选">
+      {[null, ...scenarios].map((name) => (
+        <button key={name} type="button" className="chip" aria-pressed={name === value} onClick={() => onChange(name)}>
+          {name ?? "全部"}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -259,37 +302,71 @@ function JournalTotal({ label, value, sub, accent = false }: { label: string; va
   );
 }
 
-function SetupCard({ snapshot, dayKey }: { snapshot: TrackerSnapshot; dayKey: string }) {
-  // Settings recorded in that day's CSV files, when the parser found them.
-  const fromCsv = snapshot.records.find((record) => record.metadata && trainingDayKey(record.date, snapshot.settings.dayStartHour) === dayKey)?.metadata;
-  const setup = snapshot.setup;
-  const values: Array<[string, string]> = [
-    ["sens", fromCsv?.sensitivity !== undefined ? String(fromCsv.sensitivity) : setup.sensitivity],
-    ["DPI", fromCsv?.dpi !== undefined ? String(fromCsv.dpi) : setup.dpi],
-    ["FOV", fromCsv?.fov !== undefined ? String(fromCsv.fov) : setup.fov],
-  ];
-  const differs =
-    fromCsv !== undefined &&
-    ((fromCsv.sensitivity !== undefined && String(fromCsv.sensitivity) !== setup.sensitivity) ||
-      (fromCsv.dpi !== undefined && String(fromCsv.dpi) !== setup.dpi) ||
-      (fromCsv.fov !== undefined && String(fromCsv.fov) !== setup.fov));
+interface SetupCardProps {
+  snapshot: TrackerSnapshot;
+  dayKey: string;
+  /** What the player filled in for this day. */
+  entered: Partial<SetupProfile>;
+  onChange: (entered: Partial<SetupProfile>) => void;
+}
+
+function SetupCard({ snapshot, dayKey, entered, onChange }: SetupCardProps) {
+  const [editing, setEditing] = useState(false);
+  const { records, setup: defaults } = snapshot;
+  const { dayStartHour } = snapshot.settings;
+  const csv = useMemo(() => csvSetup(records, dayKey, dayStartHour), [records, dayKey, dayStartHour]);
+  const shown = SETUP_FIELDS.map(([key, label]) => ({ key, label, ...daySetupValue(key, entered, csv, defaults) })).filter((field) => field.value);
+  const different = shown.filter((field) => field.differs).map((field) => field.label);
+  const set = (key: keyof SetupProfile, value: string) => onChange({ ...entered, [key]: value });
   return (
-    <section className="card" style={{ gap: 10, padding: "20px 22px" }}>
-      <h2 className="card__title">
-        设备设置 <span className="small muted" style={{ fontWeight: 400 }}>{fromCsv ? "读自 CSV" : "默认配置"}</span>
-      </h2>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
-        {values.map(([label, value]) => (
-          <span key={label} className="mono" style={{ fontSize: 14 }}>
-            <span className="muted" style={{ fontSize: 11, marginRight: 6 }}>
-              {label}
-            </span>
-            {value || "—"}
-          </span>
-        ))}
+    <section className="card" style={{ gap: 12, padding: "20px 22px" }}>
+      <div className="card__head">
+        <h2 className="card__title">设备设置</h2>
+        <button type="button" className="btn-link" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+          {editing ? "完成" : "修改这一天"}
+        </button>
       </div>
-      <span className="small" style={{ color: differs ? "var(--negative)" : "var(--muted)" }}>
-        {differs ? "和默认设置不同" : fromCsv ? "与默认设置一致" : "这一天的成绩文件里没有设备信息，显示的是默认配置"}
+      {editing ? (
+        <>
+          <span className="small muted">只填这一天和平时不同的。留空的项用成绩文件里的值，文件里没有就用默认配置。</span>
+          <div className="journal-setup__fields">
+            {SETUP_FIELDS.map(([key, label]) => {
+              const placeholder = daySetupValue(key, {}, csv, defaults).value;
+              return key === "notes" ? (
+                <label key={key} className="field" style={{ gridColumn: "1 / -1" }}>
+                  <span className="field__label">{label}</span>
+                  <textarea className="textarea" rows={2} value={entered.notes ?? ""} placeholder={placeholder} onChange={(event) => set(key, event.target.value)} />
+                </label>
+              ) : (
+                <TextField key={key} label={label} value={entered[key] ?? ""} placeholder={placeholder} onChange={(value) => set(key, value)} />
+              );
+            })}
+          </div>
+          <button type="button" className="btn-secondary" disabled={!Object.keys(entered).length} onClick={() => onChange({})}>
+            清除单日覆盖
+          </button>
+        </>
+      ) : (
+        <ul className="journal-setup">
+          {shown.map((field) => (
+            <li key={field.key} className="journal-setup__row">
+              <span className="small muted">{field.label}</span>
+              <span className="journal-setup__value">{field.value}</span>
+              <span className="small" style={{ color: field.source === "day" ? "var(--accent)" : "var(--muted)" }}>
+                {SETUP_SOURCES[field.source]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <span className="small" style={{ color: different.length ? "var(--negative)" : "var(--muted)" }}>
+        {different.length
+          ? `和默认设置不同：${different.join("、")}`
+          : shown.some((field) => field.source !== "default")
+            ? "与默认设置一致"
+            : shown.length
+              ? "这一天的成绩文件里没有设备信息，显示的是默认配置"
+              : "这一天的成绩文件里没有设备信息，默认配置也还没填"}
       </span>
     </section>
   );

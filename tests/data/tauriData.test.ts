@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTauriData, DESKTOP_STATS_DIR_KEY, importSummaryMessage, type TauriBackend } from "../../src/data/tauriData.ts";
-import { benchmarksFromRows, recordFromRun, restoreFromBackup, restoreReport, rowsFromBenchmarks, runFromRecord, SETTING, settingRows, stateFromData, type AppData, type Restore, type StoredRun } from "../../src/data/tauriRows.ts";
+import { benchmarksFromRows, recordFromRun, restoreFromBackup, restoreReport, rowsFromBenchmarks, runFromRecord, SETTING, settingRows, stateFromData, type AppData, type Restore, type StoredDay, type StoredRun } from "../../src/data/tauriRows.ts";
 import { defaultScreenSettings } from "../../src/domain/screens/shared.ts";
 import { defaultPreferences } from "../../src/data/trackerData.ts";
 import { APP_STORAGE_KEY, LEGACY_STORAGE_KEY } from "../../src/data/legacyState.ts";
@@ -59,7 +59,7 @@ function savedData(): AppData {
       { benchmark: BENCHMARK, difficulty: "Medium", active: false },
       { benchmark: BENCHMARK, difficulty: "Easier", active: true },
     ],
-    days: [{ dayKey: "2026-11-05", mood: { sleep: "一般" }, note: "手腕有点紧" }],
+    days: [{ dayKey: "2026-11-05", mood: { sleep: "一般" }, note: "手腕有点紧", setup: {} }],
     plan: [{ scenarioName: "Smoothbot Arm", targetRuns: 4 }],
     setup: { mouse: "M", mousepad: "P", sensitivity: "0.32", dpi: "1600", fov: "103", notes: "" },
     settings: { "source.statsDir": "D:\\stats", "rules.dayStartHour": 5, "appearance.shortNames": true, "benchmark.syncedAt": "2026-11-05T01:12:00.000Z", "migration.webviewStorage": true },
@@ -89,6 +89,13 @@ function fakeBackend(data: AppData = savedData()) {
           case "setting_set":
             data.settings[args!.key as string] = args!.value;
             return null;
+          case "day_save": {
+            // As Db::save_day: a day with nothing in it is removed.
+            const day = args!.day as StoredDay;
+            data.days = data.days.filter((item) => item.dayKey !== day.dayKey);
+            if (day.note || Object.keys(day.mood as object).length || Object.keys(day.setup).length) data.days.push(structuredClone(day));
+            return null;
+          }
           case "stats_dir_set":
           case "import_rescan":
             return { files: 10, read: 2, added: 1, failed: [] };
@@ -106,6 +113,7 @@ function fakeBackend(data: AppData = savedData()) {
             });
             Object.assign(data, { overrides: restore.overrides, aliases: restore.aliases, tracked: restore.tracked, days: restore.days, plan: restore.plan });
             if (restore.benchmarks) data.benchmarks = restore.benchmarks;
+            Object.assign(data.settings, restore.settings);
             return { added, copy: "C:\\data\\backups\\tracker-before-restore-20261106-030000.db" };
           }
           default:
@@ -175,7 +183,7 @@ test("builds the snapshot from the database", async () => {
   assert.equal(snapshot.exclusions[fileRun(2, 2620, 2).identity]?.status, "excluded");
   assert.deepEqual(snapshot.aliases, { "Smoothbot Arm Old": "Smoothbot Arm" });
   assert.deepEqual(snapshot.plan, [{ scenarioName: "Smoothbot Arm", targetRuns: 4 }]);
-  assert.deepEqual(snapshot.days["2026-11-05"], { mood: { sleep: "一般" }, note: "手腕有点紧" });
+  assert.deepEqual(snapshot.days["2026-11-05"], { mood: { sleep: "一般" }, note: "手腕有点紧", setup: {} });
   assert.equal(snapshot.settings.dayStartHour, 5);
   assert.equal(snapshot.preferences.shortNames, true);
   assert.equal(snapshot.preferences.autoImport, true, "missing settings use the defaults");
@@ -242,7 +250,7 @@ test("changes are written through the matching commands", async () => {
   assert.deepEqual(fake.called("import_set_auto")[0].args, { enabled: false });
 
   data.updateDay("2026-11-05", { mood: { energy: "充沛" } });
-  assert.deepEqual(fake.called("day_save")[0].args, { day: { dayKey: "2026-11-05", mood: { sleep: "一般", energy: "充沛" }, note: "手腕有点紧" } });
+  assert.deepEqual(fake.called("day_save")[0].args, { day: { dayKey: "2026-11-05", mood: { sleep: "一般", energy: "充沛" }, note: "手腕有点紧", setup: {} } });
 
   data.selectTracked(`${BENCHMARK}::Medium`);
   assert.equal(data.getSnapshot().benchmark.difficulty, "Medium");
@@ -259,6 +267,29 @@ test("changes are written through the matching commands", async () => {
 
   data.addToPlan("Smoothbot Arm");
   assert.equal(fake.called("plan_save").length, 0, "already planned");
+});
+
+test("a day's own setup is kept through a restart and a backup until it is cleared", async () => {
+  const fake = fakeBackend();
+  const data = await loaded(fake);
+  data.updateDay("2026-11-04", { setup: { dpi: "800", mouse: "朋友的 G Pro", fov: "" } });
+  assert.deepEqual(fake.called("day_save")[0].args, { day: { dayKey: "2026-11-04", mood: {}, note: "", setup: { dpi: "800", mouse: "朋友的 G Pro" } } }, "only the filled fields");
+  const days = {
+    "2026-11-04": { mood: {}, note: "", setup: { dpi: "800", mouse: "朋友的 G Pro" } },
+    "2026-11-05": { mood: { sleep: "一般" }, note: "手腕有点紧", setup: {} },
+  };
+  assert.deepEqual(data.getSnapshot().days, days);
+  assert.deepEqual((await loaded(fake)).getSnapshot().days, days, "after a restart");
+
+  const other = await loaded(fakeBackend());
+  const backup = JSON.stringify(data.backup!());
+  await other.importBackup!({ name: "b.json", text: async () => backup } as File);
+  assert.deepEqual(other.getSnapshot().days, days, "from a backup");
+  assert.deepEqual(other.getSnapshot().restoreReport!.rows.at(-1), { label: "训练日志（天）", backup: 2, now: 2 });
+
+  data.updateDay("2026-11-04", { setup: {} });
+  assert.deepEqual(Object.keys(data.getSnapshot().days), ["2026-11-05"], "a day with nothing left is dropped");
+  assert.deepEqual(Object.keys((await loaded(fake)).getSnapshot().days), ["2026-11-05"], "after a restart");
 });
 
 test("new runs from the importer are added once and announced", async () => {
@@ -362,10 +393,33 @@ test("a browser backup is restored into the database", async () => {
     { benchmark: BENCHMARK, difficulty: "Easier", active: false },
     { benchmark: BENCHMARK, difficulty: "Medium", active: true },
   ]);
-  assert.deepEqual(restore.days, [{ dayKey: "2026-11-03", mood: { sleep: "好" }, note: "ok" }]);
+  assert.deepEqual(restore.days, [{ dayKey: "2026-11-03", mood: { sleep: "好" }, note: "ok", setup: {} }], "a backup from before days had their own setup");
   assert.deepEqual(benchmarksFromRows(restore.benchmarks!), benchmarks, "benchmarks survive the trip through database rows");
   assert.equal(fake.called("data_load").length, 2, "reloaded after the restore");
   await assert.rejects(data.importBackup!({ text: async () => "{}" } as File), /不是可识别的备份文件/);
+});
+
+test("hidden scenario names survive a restart and a backup, and can be brought back", async () => {
+  const fake = fakeBackend();
+  const data = await loaded(fake);
+  assert.deepEqual(data.getSnapshot().hiddenScenarios, [], "saved before names could be hidden");
+
+  data.setScenarioHidden("Whisphere", true);
+  data.setScenarioHidden("Pasu Angelic", true);
+  assert.deepEqual((await loaded(fake)).getSnapshot().hiddenScenarios, ["Whisphere", "Pasu Angelic"]);
+  assert.equal(data.getSnapshot().records.length, 4, "the runs stay");
+
+  const file = (backup: unknown) => ({ name: "backup.json", text: async () => JSON.stringify(backup) }) as File;
+  const backup = data.backup!();
+  const other = fakeBackend();
+  await (await loaded(other)).importBackup!(file(backup));
+  assert.deepEqual((await loaded(other)).getSnapshot().hiddenScenarios, ["Whisphere", "Pasu Angelic"]);
+
+  data.setScenarioHidden("Whisphere", false);
+  assert.deepEqual((await loaded(fake)).getSnapshot().hiddenScenarios, ["Pasu Angelic"]);
+
+  await (await loaded(other)).importBackup!(file({ benchmarks, manualRecords: [], newUi: {} }));
+  assert.deepEqual((await loaded(other)).getSnapshot().hiddenScenarios, [], "a backup from before names could be hidden");
 });
 
 test("manual runs added in the same millisecond keep apart", async () => {
@@ -397,14 +451,14 @@ test("the restore check shows what didn't arrive", () => {
     benchmarks: null,
     tracked: [],
     days: [
-      { dayKey: "2026-11-01", mood: {}, note: "" },
-      { dayKey: "2026-11-02", mood: {}, note: "ok" },
+      { dayKey: "2026-11-01", mood: {}, note: "", setup: {} },
+      { dayKey: "2026-11-02", mood: {}, note: "ok", setup: {} },
     ],
     plan: [],
     setup: null,
     settings: {},
   };
-  const data: AppData = { ...savedData(), runs: [fileRun(1, 2580, 1), fileRun(9, 2000, 4)], overrides: [], aliases: [], tracked: [], days: [{ dayKey: "2026-11-02", mood: {}, note: "ok" }], plan: [] };
+  const data: AppData = { ...savedData(), runs: [fileRun(1, 2580, 1), fileRun(9, 2000, 4)], overrides: [], aliases: [], tracked: [], days: [{ dayKey: "2026-11-02", mood: {}, note: "ok", setup: {} }], plan: [] };
   const report = restoreReport(restore, data, "b.json", null);
   assert.deepEqual(report.rows[0], { label: "成绩", backup: 2, now: 1 }, "a backup run is missing; duplicates count once");
   assert.deepEqual(report.rows[6], { label: "训练日志（天）", backup: 1, now: 1 }, "empty days are not stored, so not expected");

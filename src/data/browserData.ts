@@ -7,7 +7,7 @@ import type { CsvReadableFile } from "../services/fileImport.ts";
 import { loadState, normalizeState, type StorageLike } from "../services/storage.ts";
 import { benchmarkFallback } from "./benchmarkFallback.ts";
 import { importedFileNames, importMessage, mergeImport } from "./importLogic.ts";
-import { APP_STORAGE_KEY, appStoreOf, LEGACY_STORAGE_KEY, parseAppStore, stateFromLegacy, withDayNote } from "./legacyState.ts";
+import { APP_STORAGE_KEY, appStoreOf, dayReview, LEGACY_STORAGE_KEY, parseAppStore, stateFromLegacy } from "./legacyState.ts";
 import { syncThresholds } from "./thresholdSync.ts";
 import { compactRecord, indexedDbRecordStore, memoryRecordStore, type RecordStore } from "./recordStore.ts";
 import { folderPermission, folderPickerSupported, listStatsFiles, pickStatsFolder, rememberedStatsFolder } from "./statsFolder.ts";
@@ -61,10 +61,10 @@ interface BrowserDataOptions {
   recordStore?: RecordStore;
 }
 
-/** Days whose note differs between two states. */
-function changedNotes(previous: Record<string, DayEntry>, next: Record<string, DayEntry>): string[] {
+/** Days whose daily review differs between two states. */
+function changedReviews(previous: Record<string, DayEntry>, next: Record<string, DayEntry>): string[] {
   if (previous === next) return [];
-  return [...new Set([...Object.keys(previous), ...Object.keys(next)])].filter((dayKey) => (previous[dayKey]?.note ?? "") !== (next[dayKey]?.note ?? ""));
+  return [...new Set([...Object.keys(previous), ...Object.keys(next)])].filter((dayKey) => JSON.stringify(dayReview(previous[dayKey])) !== JSON.stringify(dayReview(next[dayKey])));
 }
 
 /**
@@ -133,8 +133,8 @@ export function createBrowserData({
   /** Stores what a change made different. Imported runs are not in here: the import stores them itself. */
   function save(previous: TrackerState, next: TrackerState) {
     const changed = (key: keyof TrackerState) => next[key] !== previous[key];
-    const notes = changedNotes(previous.days, next.days);
-    if (notes.length || (["benchmarks", "selected", "manualRuns", "exclusions", "setup", "syncedAt", "statsDir", "importedAt"] as const).some(changed)) {
+    const reviews = changedReviews(previous.days, next.days);
+    if (reviews.length || (["benchmarks", "selected", "manualRuns", "exclusions", "setup", "syncedAt", "statsDir", "importedAt"] as const).some(changed)) {
       writeRaw((raw) => {
         if (changed("benchmarks")) raw.benchmarks = next.benchmarks;
         if (changed("selected")) {
@@ -147,7 +147,13 @@ export function createBrowserData({
         if (changed("syncedAt")) raw.lastBenchmarkSyncDate = next.syncedAt ?? "";
         if (changed("statsDir")) raw.statsFolderName = next.statsDir ?? "";
         if (changed("importedAt")) raw.statsFolderUpdatedAt = next.importedAt ?? "";
-        if (notes.length) raw.dailyReviews = notes.reduce((reviews, dayKey) => withDayNote(reviews, dayKey, next.days[dayKey]?.note ?? ""), normalizeDailyReviews(raw.dailyReviews));
+        if (reviews.length) {
+          const saved = normalizeDailyReviews(raw.dailyReviews);
+          reviews.forEach((dayKey) => {
+            saved[dayKey] = { ...saved[dayKey], dateKey: dayKey, ...dayReview(next.days[dayKey]) };
+          });
+          raw.dailyReviews = saved;
+        }
       });
     }
     const store = JSON.stringify(appStoreOf(next));

@@ -1,5 +1,6 @@
 import { shiftDayKey, trainingDayKey, trainingWeekRange } from "../day.ts";
 import { average } from "../stats.ts";
+import type { ScoreRecord, SetupProfile } from "../types.ts";
 import { buildWeeklyReview, type WeekRange, type WeeklyReview } from "../weeklyReview.ts";
 import { resolveSettings, scenarioSnapshot, type ScreenInput } from "./shared.ts";
 
@@ -82,6 +83,26 @@ export function weeklyReviewScreen(input: ScreenInput, currentRange: WeekRange):
 /** This training week (Monday to Sunday, days starting at the day-start hour). */
 export function currentTrainingWeek(input: ScreenInput): WeekRange {
   return trainingWeekRange(input.now, resolveSettings(input.settings).dayStartHour);
+}
+
+/** Setup values found in one training day's stats files. A run imported in the browser has 0 for a value its file doesn't give. */
+export function csvSetup(records: ScoreRecord[], dayKey: string, dayStartHour: number): Partial<SetupProfile> {
+  const files = records.flatMap((record) => (record.metadata && trainingDayKey(record.date, dayStartHour) === dayKey ? [record.metadata] : []));
+  const found = (key: "sensitivity" | "dpi" | "fov") => String(files.find((file) => file[key])?.[key] ?? "");
+  return { sensitivity: found("sensitivity"), dpi: found("dpi"), fov: found("fov") };
+}
+
+/** Where a day's setup value comes from: the player's entry for that day, its stats files, or the default setup. */
+export type SetupSource = "day" | "csv" | "default";
+
+/**
+ * One setup value of a training day. The player's own entry for the day wins, so it can correct a
+ * stats file; the files win over the default setup, which says nothing about that day.
+ */
+export function daySetupValue(key: keyof SetupProfile, entered: Partial<SetupProfile>, csv: Partial<SetupProfile>, defaults: SetupProfile): { value: string; source: SetupSource; differs: boolean } {
+  const source = entered[key] ? "day" : csv[key] ? "csv" : "default";
+  const value = { day: entered, csv, default: defaults }[source][key] ?? "";
+  return { value, source, differs: value !== defaults[key] };
 }
 
 export interface JournalInput extends ScreenInput {
@@ -187,4 +208,14 @@ export function journalScreen(input: JournalInput): JournalView {
     firstRunAt: dates[0] ?? null,
     lastRunAt: dates[dates.length - 1] ?? null,
   };
+}
+
+/**
+ * A day's timeline narrowed to one scenario. `scenarios` are the ones played that day, first played first;
+ * `shown` is null (the whole day) when the chosen one isn't among them.
+ */
+export function filterTimeline(blocks: JournalBlock[], chosen: string | null): { scenarios: string[]; shown: string | null; blocks: JournalBlock[] } {
+  const scenarios = [...new Set(blocks.map((block) => block.scenarioName))];
+  const shown = scenarios.find((name) => name === chosen) ?? null;
+  return { scenarios, shown, blocks: shown === null ? blocks : blocks.filter((block) => block.scenarioName === shown) };
 }

@@ -2,7 +2,7 @@
 // state (trackerState.ts).
 import { localIso } from "../domain/day.ts";
 import { recordKey } from "../domain/exclusions.ts";
-import { emptySetupProfile, normalizeSetupProfile } from "../domain/reviewInputs.ts";
+import { emptySetupProfile, normalizeSetupOverride, normalizeSetupProfile } from "../domain/reviewInputs.ts";
 import type { ScreenSettings } from "../domain/screens/shared.ts";
 import type { AppState, Benchmark, RecordExclusion, ScoreRecord, SetupProfile } from "../domain/types.ts";
 import { normalizeBenchmarkCategories } from "../services/benchmark.ts";
@@ -10,7 +10,7 @@ import { normalizeRecordExclusions, normalizeState } from "../services/storage.t
 import { benchmarkFallback } from "./benchmarkFallback.ts";
 import { parseAppStore, stateFromLegacy } from "./legacyState.ts";
 import type { AppPreferences, DayEntry, RestoreReport } from "./trackerData.ts";
-import { activeRef, DEFAULT_SELECTED, followedRefs, parsePlan, parsePreferences, parseSettings, type TrackerState } from "./trackerState.ts";
+import { activeRef, DEFAULT_SELECTED, followedRefs, isEmptyDay, parseHiddenScenarios, parsePlan, parsePreferences, parseSettings, type TrackerState } from "./trackerState.ts";
 
 export type RunSource = "file" | "manual" | "legacy";
 
@@ -61,6 +61,8 @@ export interface StoredDay {
   dayKey: string;
   mood: unknown;
   note: string;
+  /** Only the fields the player filled in for the day. */
+  setup: Partial<SetupProfile>;
 }
 
 export interface StoredPlanItem {
@@ -108,6 +110,7 @@ export const SETTING = {
   dayStartHour: "rules.dayStartHour",
   stableWindow: "rules.stableWindow",
   suspicious: "rules.suspicious",
+  hiddenScenarios: "scenarios.hidden",
   notifyAfterRun: "notify.afterRun",
   shortNames: "appearance.shortNames",
   showInRank: "appearance.showInRank",
@@ -253,6 +256,11 @@ export function settingRows(settings: ScreenSettings, preferences: AppPreference
   };
 }
 
+function dayFromRow(row: StoredDay): DayEntry {
+  const mood = row.mood && typeof row.mood === "object" ? { ...(row.mood as DayEntry["mood"]) } : {};
+  return { mood, note: String(row.note || ""), setup: normalizeSetupOverride(row.setup) };
+}
+
 /** Turns what `data_load` returned into the tracker's state, and the highest run id seen (to ask for newer runs). */
 export function stateFromData(data: AppData): { state: TrackerState; lastRunId: number } {
   const runs: ScoreRecord[] = [];
@@ -266,9 +274,9 @@ export function stateFromData(data: AppData): { state: TrackerState; lastRunId: 
   const text = (key: string) => (typeof settings[key] === "string" ? (settings[key] as string) : "");
   const active = data.tracked.find((item) => item.active);
   const days: Record<string, DayEntry> = {};
-  data.days.forEach((day) => {
-    const mood = day.mood && typeof day.mood === "object" && Object.keys(day.mood).length ? { ...(day.mood as DayEntry["mood"]) } : {};
-    if (day.note || Object.keys(mood).length) days[day.dayKey] = { mood, note: String(day.note || "") };
+  data.days.forEach((row) => {
+    const day = dayFromRow(row);
+    if (!isEmptyDay(day)) days[row.dayKey] = day;
   });
   const state: TrackerState = {
     benchmarks: normalizeBenchmarkCategories(data.benchmarks.length ? benchmarksFromRows(data.benchmarks) : benchmarkFallback),
@@ -278,6 +286,7 @@ export function stateFromData(data: AppData): { state: TrackerState; lastRunId: 
     manualRuns,
     exclusions: normalizeRecordExclusions(Object.fromEntries(data.overrides.map((item) => [item.identity, exclusionFromOverride(item)]))),
     aliases: Object.fromEntries(data.aliases.map((alias) => [alias.rawName, alias.scenarioName])),
+    hiddenScenarios: parseHiddenScenarios(settings[SETTING.hiddenScenarios]),
     plan: parsePlan(data.plan),
     settings: parseSettings({ dayStartHour: settings[SETTING.dayStartHour], stableWindow: settings[SETTING.stableWindow], suspiciousPolicy: settings[SETTING.suspicious] }),
     preferences: parsePreferences({
@@ -314,8 +323,8 @@ export function restoreReport(restore: Restore, data: AppData, fileName: string,
   const backupRuns = new Set(restore.runs.map((run) => run.identity));
   const backupManual = new Set(restore.runs.filter((run) => run.source === "manual").map((run) => run.identity));
   const present = [...backupRuns].filter((identity) => stored.has(identity)).length;
-  // Days with neither a mood nor a note aren't stored.
-  const backupDays = restore.days.filter((day) => day.note || (day.mood && typeof day.mood === "object" && Object.keys(day.mood).length)).length;
+  // Empty days aren't stored.
+  const backupDays = restore.days.filter((row) => !isEmptyDay(dayFromRow(row))).length;
   return {
     fileName,
     rows: [
@@ -361,11 +370,12 @@ export function restoreFromBackup(parsed: Partial<AppState> & { newUi?: unknown 
     aliases: Object.entries(state.aliases).map(([rawName, scenarioName]) => ({ rawName, scenarioName })),
     benchmarks: hasBenchmarks ? rowsFromBenchmarks(state.benchmarks) : null,
     tracked: trackedRows(state),
-    days: Object.entries(state.days).map(([dayKey, day]) => ({ dayKey, mood: day.mood, note: day.note })),
+    days: Object.entries(state.days).map(([dayKey, day]) => ({ dayKey, ...day })),
     plan: state.plan.map((item) => ({ scenarioName: item.scenarioName, targetRuns: item.targetRuns })),
     setup: state.setup,
     settings: {
       ...settingRows(state.settings, state.preferences),
+      [SETTING.hiddenScenarios]: state.hiddenScenarios,
       ...(state.syncedAt ? { [SETTING.syncedAt]: state.syncedAt } : {}),
     },
   };

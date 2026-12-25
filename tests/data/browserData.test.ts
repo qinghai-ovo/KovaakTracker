@@ -124,8 +124,75 @@ test("edits are written back without touching other saved fields", () => {
   assert.equal(JSON.parse(storage.getItem(LEGACY_STORAGE_KEY)!).manualRecords.length, 1);
 });
 
+test("a day's own setup is kept through a reload and a backup until it is cleared", async () => {
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classicState()) });
+  const open = (from = storage) => createBrowserData({ storage: from, clock: now, watch: false });
+  const data = open();
+  assert.deepEqual(data.getSnapshot().days, { "2026-11-05": { mood: {}, note: "手腕有点紧", setup: { dpi: "800" } } }, "entered in the classic app");
+
+  data.updateDay("2026-11-04", { setup: { dpi: "800", mouse: "朋友的 G Pro", fov: "" } });
+  data.updateDay("2026-11-05", { mood: { sleep: "好" } });
+  const days = {
+    "2026-11-04": { mood: {}, note: "", setup: { dpi: "800", mouse: "朋友的 G Pro" } },
+    "2026-11-05": { mood: { sleep: "好" }, note: "手腕有点紧", setup: { dpi: "800" } },
+  };
+  assert.deepEqual(data.getSnapshot().days, days, "a day with only a setup is kept, and only the filled fields");
+  assert.deepEqual(open().getSnapshot().days, days, "after a reload");
+
+  const restored = open(memoryStorage());
+  const backup = JSON.stringify(data.backup!());
+  await restored.importBackup!({ text: async () => backup } as File);
+  assert.deepEqual(restored.getSnapshot().days, days, "from a backup");
+
+  data.updateDay("2026-11-04", { mood: { sleep: "差" } });
+  data.updateDay("2026-11-04", { mood: { sleep: undefined } });
+  data.updateDay("2026-11-04", { setup: {} });
+  data.updateDay("2026-11-05", { setup: {} });
+  const cleared = { "2026-11-05": { mood: { sleep: "好" }, note: "手腕有点紧", setup: {} } };
+  assert.deepEqual(data.getSnapshot().days, cleared, "a day with nothing left is dropped");
+  assert.deepEqual(open().getSnapshot().days, cleared, "after a reload");
+  assert.equal(JSON.parse(storage.getItem(LEGACY_STORAGE_KEY)!).dailyReviews["2026-11-05"].state.caffeine, "一杯", "classic review fields are preserved");
+});
+
+test("a backup from before days had their own setup still loads", async () => {
+  const data = createBrowserData({ storage: memoryStorage(), clock: now, watch: false });
+  const backup = { csvRecords: [], dailyReviews: { "2026-11-03": { dateKey: "2026-11-03", note: "ok" } }, newUi: { moods: { "2026-11-03": { sleep: "好" }, "2026-11-04": { energy: "疲劳" } } } };
+  await data.importBackup!({ text: async () => JSON.stringify(backup) } as File);
+  assert.deepEqual(data.getSnapshot().days, {
+    "2026-11-03": { mood: { sleep: "好" }, note: "ok", setup: {} },
+    "2026-11-04": { mood: { energy: "疲劳" }, note: "", setup: {} },
+  });
+});
+
+test("hidden scenario names survive a reload and a backup, and can be brought back", async () => {
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classicState()), [APP_STORAGE_KEY]: JSON.stringify({ aliases: { a: "Smoothbot Arm" } }) });
+  const open = (from = storage) => createBrowserData({ storage: from, clock: now, watch: false });
+  const data = open();
+  assert.deepEqual(data.getSnapshot().hiddenScenarios, [], "saved before names could be hidden");
+
+  data.setScenarioHidden("VT Smoothbot Arm Easy", true);
+  data.setScenarioHidden("Whisphere", true);
+  data.setScenarioHidden("Whisphere", true);
+  assert.deepEqual(open().getSnapshot().hiddenScenarios, ["VT Smoothbot Arm Easy", "Whisphere"]);
+  assert.equal(open().getSnapshot().records.length, 8, "the runs stay");
+
+  const file = (backup: unknown) => ({ name: "backup.json", text: async () => JSON.stringify(backup) }) as File;
+  const backup = data.backup!();
+  const other = memoryStorage();
+  await open(other).importBackup!(file(backup));
+  assert.deepEqual(open(other).getSnapshot().hiddenScenarios, ["VT Smoothbot Arm Easy", "Whisphere"]);
+
+  data.setScenarioHidden("VT Smoothbot Arm Easy", false);
+  assert.deepEqual(open().getSnapshot().hiddenScenarios, ["Whisphere"]);
+
+  await open(other).importBackup!(file({ ...classicState(), newUi: { aliases: { a: "Smoothbot Arm" } } }));
+  assert.deepEqual(open(other).getSnapshot().hiddenScenarios, [], "a backup from before names could be hidden");
+});
+
 test("broken or missing app store falls back to defaults", () => {
   assert.deepEqual(parseAppStore("not json").plan, []);
+  assert.deepEqual(parseAppStore(JSON.stringify({ hiddenScenarios: ["Whisphere", 3, null] })).hiddenScenarios, ["Whisphere"]);
+  assert.deepEqual(parseAppStore(JSON.stringify({ hiddenScenarios: "Whisphere" })).hiddenScenarios, []);
   const store = parseAppStore(JSON.stringify({ settings: { dayStartHour: 99, stableWindow: "bogus" }, plan: [{ scenarioName: "A", targetRuns: 0 }, { scenarioName: "B", targetRuns: 5 }] }));
   assert.equal(store.settings.dayStartHour, 4);
   assert.equal(store.settings.stableWindow, "last10");

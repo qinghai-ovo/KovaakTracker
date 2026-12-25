@@ -3,6 +3,7 @@
 // and imports it its own way (browserData.ts, tauriData.ts, fixtureData.ts).
 import { toggleRecordCounted, type SuspiciousPolicy } from "../domain/exclusions.ts";
 import type { StableWindow } from "../domain/metrics.ts";
+import { normalizeSetupOverride } from "../domain/reviewInputs.ts";
 import { sameScenario } from "../domain/scenario.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import { defaultScreenSettings, type ScreenSettings } from "../domain/screens/shared.ts";
@@ -43,11 +44,13 @@ export interface TrackerState {
   /** The player's choices per run (ignored, kept), by record key. */
   exclusions: Record<string, RecordExclusion>;
   aliases: ScenarioAliases;
+  /** Raw scenario names left out of the unmatched list. */
+  hiddenScenarios: string[];
   plan: TodayPlanItem[];
   settings: ScreenSettings;
   preferences: AppPreferences;
   setup: SetupProfile;
-  /** Training days with a note or a mood. */
+  /** Training days with a note, a mood or their own setup. */
   days: Record<string, DayEntry>;
   statsDir: string | null;
   /** When runs were last imported (ISO time), if ever. */
@@ -66,6 +69,7 @@ export type TrackerAction =
   | { type: "updateManualRun"; id: string; input: ManualRunInput }
   | { type: "deleteManualRun"; id: string }
   | { type: "confirmAlias"; rawName: string; scenarioName: string }
+  | { type: "setScenarioHidden"; rawName: string; hidden: boolean }
   | { type: "addToPlan"; scenarioName: string; targetRuns: number }
   | { type: "updateSettings"; patch: Partial<ScreenSettings> }
   | { type: "updatePreferences"; patch: Partial<AppPreferences> }
@@ -99,6 +103,10 @@ export function reduce(state: TrackerState, action: TrackerAction): TrackerState
       return { ...state, manualRuns: state.manualRuns.filter((record) => record.id !== action.id) };
     case "confirmAlias":
       return { ...state, aliases: { ...state.aliases, [action.rawName]: action.scenarioName } };
+    case "setScenarioHidden": {
+      const others = state.hiddenScenarios.filter((name) => name !== action.rawName);
+      return { ...state, hiddenScenarios: action.hidden ? [...others, action.rawName] : others };
+    }
     case "addToPlan":
       if (state.plan.some((item) => sameScenario(item.scenarioName, action.scenarioName))) return state;
       return { ...state, plan: [...state.plan, { scenarioName: action.scenarioName, targetRuns: action.targetRuns }] };
@@ -163,12 +171,14 @@ export function reduce(state: TrackerState, action: TrackerAction): TrackerState
   }
 }
 
-/** A day's note and mood after a change; a day with neither is left out. */
+export const isEmptyDay = (day: DayEntry) => !day.note && !Object.keys(day.mood).length && !Object.keys(day.setup).length;
+
+/** A day after a change: `mood` changes the given chips, `note` and `setup` replace the old ones. An empty day is left out. */
 function withDay(days: Record<string, DayEntry>, dayKey: string, patch: Partial<DayEntry>): Record<string, DayEntry> {
   const current = days[dayKey];
-  const mood = patch.mood ? { ...current?.mood, ...patch.mood } : (current?.mood ?? {});
-  const note = patch.note ?? current?.note ?? "";
-  if (note || Object.keys(mood).length) return { ...days, [dayKey]: { mood, note } };
+  const mood = Object.fromEntries(Object.entries({ ...current?.mood, ...patch.mood }).filter(([, chip]) => chip));
+  const day: DayEntry = { mood, note: patch.note ?? current?.note ?? "", setup: normalizeSetupOverride(patch.setup ?? current?.setup ?? {}) };
+  if (!isEmptyDay(day)) return { ...days, [dayKey]: day };
   if (!current) return days;
   const { [dayKey]: _cleared, ...rest } = days;
   return rest;
@@ -244,6 +254,11 @@ export function parsePlan(value: unknown): TodayPlanItem[] {
   return value
     .filter((item) => item && typeof item.scenarioName === "string")
     .map((item) => ({ scenarioName: item.scenarioName, targetRuns: Math.max(1, Number(item.targetRuns) || 3) }));
+}
+
+/** Saved hidden scenario names; anything that isn't a name is dropped. */
+export function parseHiddenScenarios(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
 }
 
 /** Saved rule settings; anything unknown falls back to the default. */
@@ -348,6 +363,7 @@ export function snapshotOf(state: TrackerState, source: TrackerSnapshot["source"
     records: recordsOf(state),
     exclusions: state.exclusions,
     aliases: state.aliases,
+    hiddenScenarios: state.hiddenScenarios,
     plan: state.plan,
     settings: state.settings,
     preferences: state.preferences,
@@ -370,6 +386,7 @@ type ChangeMethods = Pick<
   | "updateManualRun"
   | "deleteManualRun"
   | "confirmAlias"
+  | "setScenarioHidden"
   | "addToPlan"
   | "updateSettings"
   | "updatePreferences"
@@ -460,6 +477,7 @@ export function trackerCore({
       updateManualRun: (id, input) => change({ type: "updateManualRun", id, input }),
       deleteManualRun: (id) => change({ type: "deleteManualRun", id }),
       confirmAlias: (rawName, scenarioName) => change({ type: "confirmAlias", rawName, scenarioName }),
+      setScenarioHidden: (rawName, hidden) => change({ type: "setScenarioHidden", rawName, hidden }),
       addToPlan: (scenarioName, targetRuns = 3) => change({ type: "addToPlan", scenarioName, targetRuns }),
       updateSettings: (patch) => change({ type: "updateSettings", patch }),
       updatePreferences: (patch) => change({ type: "updatePreferences", patch }),

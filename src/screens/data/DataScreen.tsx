@@ -12,6 +12,7 @@ import "./data.css";
 
 type Filter = "all" | "ignored" | "manual" | "pb";
 const PAGE = 50;
+const UNMATCHED_PAGE = 20;
 const DESKTOP_ONLY = "示例数据里不可用";
 
 function folderStatus(snapshot: TrackerSnapshot): string {
@@ -55,6 +56,7 @@ export function DataScreen() {
         records: snapshot.records,
         exclusions: snapshot.exclusions,
         aliases: snapshot.aliases,
+        hiddenScenarios: snapshot.hiddenScenarios,
         settings: snapshot.settings,
       }),
     [snapshot],
@@ -377,32 +379,40 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
 function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScenarioView[]; snapshot: TrackerSnapshot; displayName: (name: string) => string }) {
   const data = useTrackerData();
   const [assigning, setAssigning] = useState<string | null>(null);
-  const [target, setTarget] = useState(snapshot.benchmark.scenarios[0]?.name ?? "");
+  const names = snapshot.benchmark.scenarios.map((item) => item.name);
+  const [picked, setPicked] = useState("");
+  // As in the manual form: save what the select shows, also when the scenarios arrive or change later.
+  const target = names.includes(picked) ? picked : (names[0] ?? "");
+  const [limit, setLimit] = useState(UNMATCHED_PAGE);
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenCount = items.filter((item) => item.hidden).length;
+  const rows = items.filter((item) => item.hidden === showHidden);
   return (
     <section className="card" style={{ gap: 12, padding: "20px 22px" }}>
       <div className="card__head">
-        <h2 className="card__title">未匹配的场景</h2>
+        <h2 className="card__title">{showHidden ? "已隐藏的场景名" : "未匹配的场景"}</h2>
         <span className="small muted">这些成绩不计入段位</span>
       </div>
-      {items.length ? (
-        items.map((item) => (
+      {rows.length ? (
+        rows.slice(0, limit).map((item) => (
           <div key={item.rawName} className="data-unmatched">
-            <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
+            <div className="data-unmatched__name">
               <span style={{ fontSize: 14, fontWeight: 500, overflowWrap: "anywhere" }}>{displayName(item.rawName)}</span>
               <span className="small muted">
-                {item.count} 局 · {item.suggestion ? `可能是 ${item.suggestion}` : "不在当前 benchmark 中"}
+                {item.count} 局{item.suggestion ? ` · 可能是 ${item.suggestion}` : ""}
               </span>
             </div>
             {assigning === item.rawName ? (
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <select className="select" aria-label="指定场景" value={target} onChange={(event) => setTarget(event.target.value)} style={{ width: 170 }}>
-                  {snapshot.benchmark.scenarios.map((scenario) => (
-                    <option key={scenario.name}>{scenario.name}</option>
+                <select className="select" aria-label="指定场景" value={target} onChange={(event) => setPicked(event.target.value)} style={{ width: 170 }}>
+                  {names.map((name) => (
+                    <option key={name}>{name}</option>
                   ))}
                 </select>
                 <button
                   type="button"
                   className="btn-primary"
+                  disabled={!target}
                   onClick={() => {
                     data.confirmAlias(item.rawName, target);
                     setAssigning(null);
@@ -410,21 +420,54 @@ function UnmatchedCard({ items, snapshot, displayName }: { items: UnmatchedScena
                 >
                   确认
                 </button>
+                <button type="button" className="btn-secondary" onClick={() => setAssigning(null)}>
+                  取消
+                </button>
               </div>
-            ) : item.suggestion ? (
-              <button type="button" className="btn-primary" onClick={() => data.confirmAlias(item.rawName, item.suggestion!)}>
-                确认匹配
-              </button>
             ) : (
-              <button type="button" className="btn-secondary" onClick={() => setAssigning(item.rawName)}>
-                指定场景
-              </button>
+              <div className="data-unmatched__actions">
+                {item.suggestion ? (
+                  <button type="button" className="btn-primary" onClick={() => data.confirmAlias(item.rawName, item.suggestion!)}>
+                    确认匹配
+                  </button>
+                ) : null}
+                <button type="button" className="btn-secondary" onClick={() => setAssigning(item.rawName)}>
+                  指定场景
+                </button>
+                <button type="button" className="btn-link" title={item.hidden ? undefined : "从这个列表里隐藏，成绩和统计不变"} onClick={() => data.setScenarioHidden(item.rawName, !item.hidden)}>
+                  {item.hidden ? "取消隐藏" : "隐藏"}
+                </button>
+              </div>
             )}
           </div>
         ))
       ) : (
-        <span className="small muted">所有成绩都匹配到了当前 benchmark。</span>
+        <span className="small muted">{showHidden ? "没有已隐藏的场景名。" : hiddenCount ? "未匹配的场景名都已隐藏。" : "所有成绩都匹配到了当前 benchmark。"}</span>
       )}
+      {items.length || showHidden ? (
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <span className="small muted">
+            显示 {Math.min(limit, rows.length)} / {rows.length} 个场景名
+          </span>
+          {rows.length > limit ? (
+            <button type="button" className="btn-link" onClick={() => setLimit(limit + UNMATCHED_PAGE)}>
+              再显示 {Math.min(UNMATCHED_PAGE, rows.length - limit)} 个
+            </button>
+          ) : null}
+          {hiddenCount || showHidden ? (
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => {
+                setShowHidden(!showHidden);
+                setLimit(UNMATCHED_PAGE);
+              }}
+            >
+              {showHidden ? "返回未匹配列表" : `查看已隐藏的 ${hiddenCount} 个`}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -444,6 +487,7 @@ function snapshotBackup(snapshot: TrackerSnapshot): unknown {
     records: snapshot.records,
     exclusions: snapshot.exclusions,
     aliases: snapshot.aliases,
+    hiddenScenarios: snapshot.hiddenScenarios,
     plan: snapshot.plan,
     settings: snapshot.settings,
     preferences: snapshot.preferences,

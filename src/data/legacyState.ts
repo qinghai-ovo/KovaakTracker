@@ -6,7 +6,7 @@ import type { ScreenSettings } from "../domain/screens/shared.ts";
 import type { AppState, DailyReviewEntry, DailyReviewTableSettings } from "../domain/types.ts";
 import { normalizeState } from "../services/storage.ts";
 import type { AppPreferences, DayEntry, FailedImport, MoodKey, TodayPlanItem } from "./trackerData.ts";
-import { parsePlan, parsePreferences, parseSettings, type TrackedRef, type TrackerState } from "./trackerState.ts";
+import { isEmptyDay, parseHiddenScenarios, parsePlan, parsePreferences, parseSettings, type TrackedRef, type TrackerState } from "./trackerState.ts";
 
 /** localStorage key of the old app's state. */
 export const LEGACY_STORAGE_KEY = "kovaak-benchmark-tracker-v2";
@@ -17,9 +17,11 @@ export const APP_STORAGE_KEY = "kovaak-tracker-app-v1";
 export interface AppStore {
   plan: TodayPlanItem[];
   aliases: ScenarioAliases;
+  /** Raw scenario names left out of the unmatched list. */
+  hiddenScenarios: string[];
   settings: ScreenSettings;
   preferences: AppPreferences;
-  /** Mood chips per training day; notes live in the old app's daily reviews. */
+  /** Mood chips per training day; notes and the day's setup live in the old app's daily reviews. */
   moods: Record<string, Partial<Record<MoodKey, string>>>;
   /** Stats files that could not be imported, with the reason. */
   failedImports: FailedImport[];
@@ -39,6 +41,7 @@ export function parseAppStore(raw: string | null, classicTable?: Partial<DailyRe
   return {
     plan: parsePlan(source.plan),
     aliases: source.aliases && typeof source.aliases === "object" ? { ...source.aliases } : {},
+    hiddenScenarios: parseHiddenScenarios(source.hiddenScenarios),
     settings: parseSettings(source.settings),
     preferences: parsePreferences(source.preferences, classicTable),
     moods: source.moods && typeof source.moods === "object" ? { ...source.moods } : {},
@@ -55,10 +58,11 @@ export function parseAppStore(raw: string | null, classicTable?: Partial<DailyRe
 export function stateFromLegacy(classic: AppState, store: AppStore): TrackerState {
   const days: Record<string, DayEntry> = {};
   Object.entries(classic.dailyReviews).forEach(([dayKey, entry]) => {
-    if (entry.note) days[dayKey] = { mood: {}, note: entry.note };
+    const day: DayEntry = { mood: {}, note: entry.note, setup: entry.setupOverride ?? {} };
+    if (!isEmptyDay(day)) days[dayKey] = day;
   });
   Object.entries(store.moods).forEach(([dayKey, mood]) => {
-    days[dayKey] = { mood: { ...mood }, note: days[dayKey]?.note ?? "" };
+    days[dayKey] = { mood: { ...mood }, note: days[dayKey]?.note ?? "", setup: days[dayKey]?.setup ?? {} };
   });
   return {
     benchmarks: classic.benchmarks,
@@ -68,6 +72,7 @@ export function stateFromLegacy(classic: AppState, store: AppStore): TrackerStat
     manualRuns: classic.manualRecords,
     exclusions: classic.recordExclusions,
     aliases: store.aliases,
+    hiddenScenarios: store.hiddenScenarios,
     plan: store.plan,
     settings: store.settings,
     preferences: store.preferences,
@@ -80,17 +85,15 @@ export function stateFromLegacy(classic: AppState, store: AppStore): TrackerStat
   };
 }
 
-/** The new UI's own values as saved; a day's mood is kept unless the day has only a note. */
+/** The new UI's own values as saved. */
 export function appStoreOf(state: TrackerState): AppStore {
-  const moods = Object.fromEntries(Object.entries(state.days).filter(([, day]) => Object.keys(day.mood).length || !day.note).map(([dayKey, day]) => [dayKey, day.mood]));
-  return { plan: state.plan, aliases: state.aliases, settings: state.settings, preferences: state.preferences, moods, tracked: state.tracked, failedImports: state.failedImports };
+  const moods = Object.fromEntries(Object.entries(state.days).filter(([, day]) => Object.keys(day.mood).length).map(([dayKey, day]) => [dayKey, day.mood]));
+  return { plan: state.plan, aliases: state.aliases, hiddenScenarios: state.hiddenScenarios, settings: state.settings, preferences: state.preferences, moods, tracked: state.tracked, failedImports: state.failedImports };
 }
 
-/** Writes a day's note into the old app's daily reviews (keeping its other fields). */
-export function withDayNote(dailyReviews: Record<string, DailyReviewEntry>, dayKey: string, note: string): Record<string, DailyReviewEntry> {
-  const current = dailyReviews[dayKey];
-  if (!current && !note) return dailyReviews;
-  return { ...dailyReviews, [dayKey]: { ...(current ?? { dateKey: dayKey }), dateKey: dayKey, note } };
+/** What the old app's daily reviews keep of a day. */
+export function dayReview(day: DayEntry | undefined): Pick<DailyReviewEntry, "note" | "setupOverride"> {
+  return { note: day?.note ?? "", setupOverride: day?.setup ?? {} };
 }
 
 /** A backup of the state in the saved format, which either version can restore. */
@@ -104,7 +107,7 @@ export function legacyBackup(state: TrackerState): AppState & { newUi: AppStore 
     selectedBenchmark: state.selected.benchmark,
     selectedDifficulty: state.selected.difficulty,
     recordExclusions: state.exclusions,
-    dailyReviews: Object.fromEntries(Object.entries(state.days).filter(([, day]) => day.note).map(([dayKey, day]) => [dayKey, { dateKey: dayKey, note: day.note }])),
+    dailyReviews: Object.fromEntries(Object.entries(state.days).map(([dayKey, day]) => [dayKey, { dateKey: dayKey, ...dayReview(day) }])),
     defaultSetupProfile: state.setup,
     lastBenchmarkSyncDate: state.syncedAt ?? "",
     statsFolderName: state.statsDir ?? "",
