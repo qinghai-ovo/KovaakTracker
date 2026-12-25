@@ -33,6 +33,8 @@ export interface JournalBlock {
   personalBestGain: number | null;
   ignoredRuns: number;
   suspiciousIgnored: number;
+  /** Runs ignored because the player restarted them before the end. */
+  restartedRuns: number;
 }
 
 export interface HeatCell {
@@ -163,11 +165,13 @@ export function journalScreen(input: JournalInput): JournalView {
               personalBestGain: null,
               ignoredRuns: 0,
               suspiciousIgnored: 0,
+              restartedRuns: 0,
             };
             blocks.push(created);
             return created;
           })();
     block.runs.push({ score: run.record.score, date: run.record.date, counts: run.counts, suspicious: run.suspicious, isBlockBest: false });
+    if (run.restarted) block.restartedRuns += 1;
   });
   blocks.forEach((block) => {
     const snapshot = snapshots.find((item) => item.scenario.name === block.scenarioName)!;

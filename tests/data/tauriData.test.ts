@@ -27,6 +27,7 @@ function fileRun(id: number, score: number, day: number, scenario = "Smoothbot A
     playedAt,
     playedLocal: `2026-11-0${day}T20:00:00`,
     sourceFile: file,
+    restarted: false,
     sensitivity: null,
     fov: 103,
     dpi: 1600,
@@ -106,7 +107,7 @@ function fakeBackend(data: AppData = savedData()) {
           }
           case "stats_dir_set":
           case "import_rescan":
-            return { files: 10, read: 2, added: 1, failed: [] };
+            return { files: 10, read: 2, added: 1, updated: 0, failed: [] };
           case "data_restore": {
             // As Db::restore: manual runs and choices are replaced, imported runs stay.
             const restore = args!.backup as Restore;
@@ -219,7 +220,7 @@ test("builds the snapshot from the database", async () => {
 
 test("a stored file run looks like the same run imported in the browser", () => {
   const file = "VT Pasu Intermediate S5 - Challenge - 2026.11.03-19.31.02 Stats.csv";
-  const csv = "Kill #,Timestamp\n1,19:31:02\n\nScore:,712.5\nScenario:,VT Pasu Intermediate S5\nFOV:,103.0\nDPI:,1600\n";
+  const csv = "Kill #,Timestamp\n1,19:31:02\n\nScore:,712.5\nScenario:,VT Pasu Intermediate S5\nChallenge Start:,19:31:02.551\nFOV:,103.0\nDPI:,1600\n";
   const browser = compactRecord(parseKovaakCsvWithStatus(csv, file, 0).record!);
   const playedAt = new Date(browser.date).getTime();
   const stored = recordFromRun({
@@ -231,6 +232,7 @@ test("a stored file run looks like the same run imported in the browser", () => 
     playedAt,
     playedLocal: "2026-11-03T19:31:02",
     sourceFile: file,
+    restarted: true,
     sensitivity: null,
     fov: 103,
     dpi: 1600,
@@ -345,6 +347,39 @@ test("new runs from the importer are added once and announced", async () => {
   assert.equal(fake.called("import_set_auto").length, 0, "the importer already knows");
 });
 
+test("restart marks the importer adds to stored runs show without a restart and survive a backup", async () => {
+  const fake = fakeBackend();
+  const data = await loaded(fake);
+  const announced: ScoreRecord[][] = [];
+  data.onEvent((event) => announced.push(event.records));
+  const marked = (source: typeof data) => source.getSnapshot().records.filter((record) => record.restarted).map((record) => record.score);
+  const before = data.getSnapshot();
+  assert.deepEqual(marked(data), []);
+
+  fake.data.runs[0].restarted = true;
+  fake.addRun(fileRun(0, 2760, 5));
+  fake.emit("import:finished", { files: 5, read: 5, added: 1, updated: 1, failed: [] });
+  fake.emit("runs:added", { count: 1 });
+  for (let i = 0; i < 10; i += 1) await settle();
+  assert.deepEqual(marked(data), [2580]);
+  const after = data.getSnapshot();
+  assert.deepEqual(after.records.map((record) => record.score).sort(), [2500, 2580, 2620, 2700, 2760]);
+  assert.deepEqual([after.exclusions, after.days, after.plan], [before.exclusions, before.days, before.plan]);
+  assert.deepEqual(announced.map((records) => records.map((record) => record.score)), [[2760]], "only the new run is announced");
+  assert.deepEqual(marked(await loaded(fake)), [2580], "after a restart");
+
+  const backup = data.backup!() as { recordExclusions: Record<string, unknown> };
+  // The browser version can save what follows from the mark; the database would refuse that reason.
+  const key = fake.data.runs[0].identity;
+  backup.recordExclusions = { ...backup.recordExclusions, [key]: { recordKey: key, status: "excluded", reason: "restarted", updatedAt: "2026-11-05T00:00:00.000Z" } };
+  const empty = fakeBackend({ ...savedData(), runs: [], overrides: [] });
+  const other = await loaded(empty);
+  await other.importBackup!({ name: "b.json", text: async () => JSON.stringify(backup) } as File);
+  assert.deepEqual(marked(other), [2580], "from a backup");
+  const restore = empty.called("data_restore")[0].args!.backup as Restore;
+  assert.deepEqual(restore.overrides.map((item) => item.reason), ["manual"]);
+});
+
 test("choosing the folder and rescanning wait for the import and report it", async () => {
   const fake = fakeBackend();
   const data = await loaded(fake);
@@ -353,7 +388,7 @@ test("choosing the folder and rescanning wait for the import and report it", asy
   assert.equal(data.getSnapshot().statsDir, "E:\\KovaaK\\stats");
   await data.rescanStatsFolder!({ full: true });
   assert.deepEqual(fake.called("import_rescan")[0].args, { full: true });
-  assert.equal(importSummaryMessage({ files: 3, read: 0, added: 0, failed: [] }, "stats"), "stats · 没有新的成绩文件");
+  assert.equal(importSummaryMessage({ files: 3, read: 0, added: 0, updated: 0, failed: [] }, "stats"), "stats · 没有新的成绩文件");
 });
 
 test("a sync also fills a followed difficulty that is not on screen, and does not switch to it", async () => {
@@ -404,10 +439,10 @@ test("a browser backup is restored into the database", async () => {
   assert.equal(data.getSnapshot().restoreReport, null);
   const restore = fake.called("data_restore")[0].args!.backup as ReturnType<typeof restoreFromBackup>;
   assert.deepEqual(
-    restore.runs.map((run) => [run.identity, run.source, run.sourceFile]),
+    restore.runs.map((run) => [run.identity, run.source, run.sourceFile, run.restarted]),
     [
-      ["csv:x.csv:2026-11-01T11:00:00.000Z:2580", "legacy", "x.csv"],
-      ["manual-9", "manual", null],
+      ["csv:x.csv:2026-11-01T11:00:00.000Z:2580", "legacy", "x.csv", false],
+      ["manual-9", "manual", null, false],
     ],
   );
   assert.deepEqual(restore.overrides.map((item) => [item.identity, item.status, item.updatedAt]), [["manual-9", "excluded", Date.parse("2026-11-04T00:00:00.000Z")]]);

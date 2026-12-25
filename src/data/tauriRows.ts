@@ -25,6 +25,7 @@ export interface StoredRun {
   /** Local time, e.g. 2026-11-03T19:31:02. */
   playedLocal: string;
   sourceFile: string | null;
+  restarted: boolean;
   sensitivity: number | null;
   fov: number | null;
   dpi: number | null;
@@ -132,6 +133,7 @@ export function recordFromRun(run: StoredRun): ScoreRecord {
     score: run.score,
     date,
     source: "csv",
+    ...(run.restarted ? { restarted: true } : {}),
     metadata: {
       sourceFile: run.sourceFile ?? "",
       sourceType: "csv",
@@ -156,6 +158,7 @@ export function runFromRecord(record: ScoreRecord, source: "manual" | "legacy"):
     playedAt,
     playedLocal: localIso(new Date(playedAt)),
     sourceFile: source === "manual" ? null : metadata?.sourceFile || record.note || null,
+    restarted: record.restarted === true,
     sensitivity: finite(metadata?.sensitivity),
     fov: finite(metadata?.fov),
     dpi: finite(metadata?.dpi),

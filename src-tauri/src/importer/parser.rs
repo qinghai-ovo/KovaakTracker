@@ -10,7 +10,8 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use chrono::{
-    DateTime, Duration, Local, LocalResult, Months, NaiveDate, NaiveDateTime, TimeZone, Utc,
+    DateTime, Duration, Local, LocalResult, Months, NaiveDate, NaiveDateTime, TimeZone, Timelike,
+    Utc,
 };
 use regex::Regex;
 
@@ -44,6 +45,8 @@ static FILE_NAME_DATE: LazyLock<Regex> = LazyLock::new(|| {
     )
     .unwrap()
 });
+static TIME_OF_DAY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^([0-9]{1,2}):([0-9]{1,2}):([0-9]{1,2}(?:\.[0-9]+)?)$").unwrap());
 static CHALLENGE_DATE_STATS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
         r"(?i)\s+-\s+Challenge\s+-\s+{DATE_PATTERN}\s+Stats$"
@@ -67,6 +70,8 @@ pub struct ParsedRun {
     /// Local time, e.g. `2026-11-03T19:31:02`.
     pub played_local: String,
     pub date_source: DateSource,
+    /// The player restarted the run before its end, so the score is of a part of it.
+    pub restarted: bool,
     pub sensitivity: Option<f64>,
     pub fov: Option<f64>,
     pub dpi: Option<f64>,
@@ -165,6 +170,8 @@ pub fn parse_kovaak_csv(
             DateSource::Fallback,
         )
     };
+    let restarted = date_source == DateSource::FileName
+        && field(&["challenge start"]).is_some_and(|start| is_restarted(start, played_local));
     // JavaScript dates keep whole milliseconds.
     let played_at_ms = played_at.timestamp_millis();
     let iso = Utc
@@ -185,10 +192,25 @@ pub fn parse_kovaak_csv(
         played_at: played_at_ms,
         played_local: played_local.format("%Y-%m-%dT%H:%M:%S").to_string(),
         date_source,
+        restarted,
         sensitivity: metadata(SENS_FIELDS),
         fov: metadata(FOV_FIELDS),
         dpi: metadata(DPI_FIELDS),
     })
+}
+
+/// Whether the player restarted the run before its end. KovaaK then writes the file with the start
+/// of the next try as "Challenge Start" (a bare time of day), the moment in the file name (`saved`).
+/// In a full run it is the run's own start, a run length earlier.
+fn is_restarted(challenge_start: &str, saved: NaiveDateTime) -> bool {
+    let Some(start) = TIME_OF_DAY.captures(js_trim(challenge_start)) else {
+        return false;
+    };
+    let start = js_number(&start[1]) * 3600.0 + js_number(&start[2]) * 60.0 + js_number(&start[3]);
+    let saved = f64::from(saved.time().num_seconds_from_midnight());
+    let apart = (saved - start).abs();
+    // The two can fall on either side of midnight.
+    apart.min(86400.0 - apart) <= 2.0
 }
 
 /// Splits CSV text into rows of cells. Quotes toggle anywhere in a cell and `""` inside quotes
@@ -481,6 +503,48 @@ mod tests {
             run.identity,
             "csv:manual.csv:1970-01-01T00:00:00.000Z:1234.5"
         );
+    }
+
+    /// The mark of a run saved at `saved` (`2026.11.03-19.30.02`) whose attempt began at `start`.
+    fn restarted(start: &str, saved: &str) -> bool {
+        let text = kovaak_csv("42.0").replace("19:30:02.551", start);
+        let file = format!("VT Pasu - Challenge - {saved} Stats.csv");
+        parse_kovaak_csv(&text, &file, None).unwrap().restarted
+    }
+
+    #[test]
+    fn a_challenge_start_at_the_time_the_file_was_saved_means_a_restart() {
+        assert!(restarted("19:30:02.551", "2026.11.03-19.30.02"));
+        assert!(
+            restarted("19:30:02.551", "2026.11.03-19.30.04"),
+            "up to 2 s apart"
+        );
+        assert!(
+            restarted("00:00:00.551", "2026.11.03-23.59.59"),
+            "midnight in between"
+        );
+    }
+
+    #[test]
+    fn a_full_run_is_not_marked_as_restarted_nor_is_a_file_that_cannot_say() {
+        assert!(!restarted("19:29:02.551", "2026.11.03-19.30.02"));
+        assert!(
+            !restarted("19:30:02.551", "2026.11.03-19.30.05"),
+            "over 2 s apart"
+        );
+        assert!(
+            !restarted("23:59:30.551", "2026.11.04-00.00.30"),
+            "a run over midnight"
+        );
+        assert!(!restarted("", "2026.11.03-19.30.02"), "no Challenge Start");
+        assert!(!restarted("soon", "2026.11.03-19.30.02"));
+        assert!(
+            !restarted("2026-11-03T19:30:02", "2026.11.03-19.30.02"),
+            "a date is not a time of day"
+        );
+        let saved = local_to_utc(local("2026-11-03T19:30:02")).timestamp_millis();
+        let run = parse_kovaak_csv(&kovaak_csv("42.0"), "export.csv", Some(saved)).unwrap();
+        assert!(!run.restarted, "the time is not from the file name");
     }
 
     /// A stats file always starts with the kill table's header.

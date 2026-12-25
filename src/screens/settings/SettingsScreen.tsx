@@ -164,7 +164,7 @@ export function SettingsScreen() {
               onChange={(stableWindow) => data.updateSettings({ stableWindow })}
             />
           </SettingRow>
-          <SettingRow label="可疑成绩" help="低于近期 30 局中位数一半的成绩；0 分成绩总是忽略">
+          <SettingRow label="可疑成绩" help="低于近期 30 局中位数一半的成绩；0 分和中途重开的成绩不管选哪个都忽略">
             <Segmented<SuspiciousPolicy>
               label="可疑成绩"
               value={settings.suspiciousPolicy}

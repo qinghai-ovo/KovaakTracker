@@ -19,6 +19,7 @@ export function compactRecord(record: ScoreRecord): ScoreRecord {
     score: record.score,
     date: record.date,
     source: "csv",
+    ...(record.restarted ? { restarted: true } : {}),
     ...(metadata
       ? {
           metadata: {

@@ -62,6 +62,7 @@ fn parse(dir: &Path) {
                 "score": run.score,
                 "playedAt": run.played_at,
                 "playedLocal": run.played_local,
+                "restarted": run.restarted,
                 "sensitivity": run.sensitivity,
                 "fov": run.fov,
                 "dpi": run.dpi,

@@ -39,6 +39,7 @@ const localText = (date) =>
 const files = readdirSync(dir).filter((name) => name.toLowerCase().endsWith(".csv")).sort();
 const mismatches = [];
 let missingMetadataAsZero = 0;
+let restarted = 0;
 let compared = 0;
 for (const name of files) {
   const path = join(dir, name);
@@ -64,6 +65,8 @@ for (const name of files) {
   const date = new Date(record.date);
   if (date.getTime() !== other.playedAt) differ("playedAt", date.getTime(), other.playedAt);
   if (status.dateSource !== "fallback" && localText(date) !== other.playedLocal) differ("playedLocal", localText(date), other.playedLocal);
+  if (record.restarted) restarted += 1;
+  if (Boolean(record.restarted) !== other.restarted) differ("restarted", Boolean(record.restarted), other.restarted);
   for (const field of ["sensitivity", "fov", "dpi"]) {
     const ts = record.metadata?.[field];
     const rs = other[field];
@@ -74,6 +77,7 @@ for (const name of files) {
 }
 
 console.log(`Compared ${compared} files: ${mismatches.length} differences.`);
+console.log(`Marked as restarted before the end: ${restarted} runs.`);
 console.log(`Missing sensitivity/FOV/DPI: TypeScript 0, Rust empty (expected) — ${missingMetadataAsZero} values.`);
 if (mismatches.length) {
   const byField = Object.groupBy(mismatches, (item) => item.field);

@@ -323,10 +323,11 @@ impl Worker {
         match &result {
             Ok(summary) => {
                 log::info!(
-                    "import: {} files, read {}, {} new runs, {} failed, {:?}",
+                    "import: {} files, read {}, {} new runs, {} restart marks changed, {} failed, {:?}",
                     summary.files,
                     summary.read,
                     summary.added,
+                    summary.updated,
                     summary.failed.len(),
                     started.elapsed()
                 );

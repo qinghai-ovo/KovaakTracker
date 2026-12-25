@@ -39,6 +39,8 @@ pub struct ImportSummary {
     pub read: usize,
     /// Runs that weren't stored before.
     pub added: usize,
+    /// Runs stored before whose `restarted` mark changed.
+    pub updated: usize,
     /// Files read in this pass that gave no run.
     pub failed: Vec<FailedFile>,
 }
@@ -98,9 +100,11 @@ pub fn import_folder(
                 });
             }
         }
-        summary.added += lock(db)
+        let changed = lock(db)
             .record_import(&runs, &outcomes, now)
             .map_err(|e| e.to_string())?;
+        summary.added += changed.added;
+        summary.updated += changed.updated;
         progress(
             (index * BATCH + batch.len()).min(to_read.len()),
             to_read.len(),
@@ -186,6 +190,7 @@ fn read_one(file: &StatsFile) -> (Option<NewRun>, ImportedFile) {
                 played_at: run.played_at,
                 played_local: run.played_local,
                 source_file: Some(file.name.clone()),
+                restarted: run.restarted,
                 sensitivity: run.sensitivity,
                 fov: run.fov,
                 dpi: run.dpi,

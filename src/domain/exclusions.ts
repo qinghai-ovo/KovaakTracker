@@ -11,6 +11,8 @@ export function buildRecordExclusions(records: ScoreRecord[], existing: Record<s
     const key = recordKey(record);
     if (record.score === 0) {
       next[key] = { recordKey: key, status: "excluded", reason: "zero-score", updatedAt: next[key]?.updatedAt || now };
+    } else if (record.restarted && next[key]?.status !== "kept" && next[key]?.reason !== "manual") {
+      next[key] = { recordKey: key, status: "excluded", reason: "restarted", updatedAt: now };
     }
   });
 
@@ -59,7 +61,7 @@ export function countsTowardMetrics(record: ScoreRecord, exclusions: Record<stri
   return true;
 }
 
-/** Marks a run the low-score rule flagged as valid, so it is never re-flagged. */
+/** Marks a flagged or restarted run as valid, so it is never re-flagged. */
 export function keepRecordManually(record: ScoreRecord, exclusions: Record<string, RecordExclusion>, now = new Date().toISOString()): Record<string, RecordExclusion> {
   const key = recordKey(record);
   if (record.score === 0) return exclusions;

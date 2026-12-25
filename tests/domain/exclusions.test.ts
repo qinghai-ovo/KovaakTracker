@@ -28,6 +28,36 @@ test("zero-score runs cannot be brought back", () => {
   assert.equal(countsTowardMetrics(zero, toggleRecordCounted(zero, flags, false)), false);
 });
 
+test("a restarted run is left out whatever the setting says, until the player brings it back", () => {
+  const restarted: ScoreRecord = { ...low, id: "restarted", score: 950, restarted: true };
+  const flags = buildRecordExclusions([...history, restarted]);
+  assert.deepEqual([flags[recordKey(restarted)]?.status, flags[recordKey(restarted)]?.reason], ["excluded", "restarted"]);
+  assert.equal(countsTowardMetrics(restarted, flags, "ignore"), false);
+  assert.equal(countsTowardMetrics(restarted, flags, "warn"), false);
+
+  const kept = buildRecordExclusions([...history, restarted], toggleRecordCounted(restarted, {}, false));
+  assert.equal(countsTowardMetrics(restarted, kept, "ignore"), true);
+  const ignoredAgain = buildRecordExclusions([...history, restarted], toggleRecordCounted(restarted, kept, true));
+  assert.equal(countsTowardMetrics(restarted, ignoredAgain, "warn"), false);
+});
+
+test("restarted runs leave the baseline, so they no longer hide a low full run", () => {
+  const restarts = Array.from({ length: 12 }, (_, i): ScoreRecord => ({ id: `r${i}`, scenario: "A", score: 40 + i, date: `2026-10-24T20:${10 + i}:00` }));
+  assert.equal(buildRecordExclusions([...history, ...restarts, low])[recordKey(low)], undefined, "read before the mark, they drag the median down");
+  const marked = restarts.map((run) => ({ ...run, restarted: true }));
+  assert.equal(buildRecordExclusions([...history, ...marked, low])[recordKey(low)]?.reason, "low-vs-median");
+});
+
+test("the restart mark replaces a saved low-score flag but not the player's own choice", () => {
+  const restarted: ScoreRecord = { ...low, restarted: true };
+  const flagged = buildRecordExclusions([...history, low]);
+  assert.equal(countsTowardMetrics(restarted, buildRecordExclusions([restarted], flagged), "warn"), false);
+  const ignored = excludeRecordManually(restarted, {}, "mouse died", "2026-10-25T21:00:00.000Z");
+  assert.deepEqual(buildRecordExclusions([restarted], ignored), ignored);
+  const zero = buildRecordExclusions([{ ...restarted, score: 0 }]);
+  assert.equal(zero[recordKey(restarted)]?.reason, "zero-score", "still cannot be brought back");
+});
+
 test("ignored runs leave the baseline, so a low run after them is not flagged", () => {
   const ignored = history.reduce((flags, run) => excludeRecordManually(run, flags), {});
   const rebuilt = buildRecordExclusions([...history, low], ignored);
