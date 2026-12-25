@@ -171,4 +171,3 @@
 .ks-toast .is-up { color: var(--on-ink-up); }
 .ks-toast .is-down { color: var(--on-ink-down); }
 .ks-toast .is-best { color: var(--on-ink-best); }
-@media (prefers-reduced-motion: reduce) { .ks-toast { animation: none; } }

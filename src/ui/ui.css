@@ -128,4 +128,4 @@ a.btn-primary:hover { color: #fff; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: livepulse 2s ease-out infinite; }
 .live-dot.is-off { animation: none; background: var(--faint); }
 @keyframes toastin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
