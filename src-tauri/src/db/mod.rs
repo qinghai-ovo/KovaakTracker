@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_init.sql"),
     include_str!("../../migrations/0002_day_setup.sql"),
+    include_str!("../../migrations/0003_restarted_runs.sql"),
 ];
 
 /// File name of the database inside the app data folder.
@@ -136,10 +137,21 @@ pub struct NewRun {
     /// Local time from the file name, e.g. `2026-11-03T19:31:02`.
     pub played_local: String,
     pub source_file: Option<String>,
+    /// The player restarted the run before its end, as its stats file says.
+    pub restarted: bool,
     pub sensitivity: Option<f64>,
     pub fov: Option<f64>,
     pub dpi: Option<f64>,
     pub note: Option<String>,
+}
+
+/// What an import changed in the stored runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ImportedRuns {
+    /// Runs that weren't stored before.
+    pub added: usize,
+    /// Stored runs whose `restarted` mark was different.
+    pub updated: usize,
 }
 
 text_enum!(
@@ -216,27 +228,31 @@ impl Db {
     /// Stores runs in one transaction, skipping any whose identity is already stored.
     /// Returns how many were new.
     pub fn insert_runs(&mut self, runs: &[NewRun], now: i64) -> Result<usize> {
-        self.record_import(runs, &[], now)
+        Ok(self.record_import(runs, &[], now)?.added)
     }
 
     /// Stores the runs read from a batch of stats files and what happened to each file, in one
-    /// transaction. Runs already stored are skipped. Returns how many runs were new.
+    /// transaction. A run already stored only takes the file's `restarted` mark.
     pub fn record_import(
         &mut self,
         runs: &[NewRun],
         files: &[ImportedFile],
         now: i64,
-    ) -> Result<usize> {
+    ) -> Result<ImportedRuns> {
         let tx = self.conn.transaction()?;
-        let mut added = 0;
+        let mut changed = ImportedRuns::default();
         {
             let mut insert = tx.prepare_cached(
                 "INSERT OR IGNORE INTO runs (identity, source, scenario_raw, score, played_at, played_local,
-                   source_file, sensitivity, fov, dpi, note, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                   source_file, restarted, sensitivity, fov, dpi, note, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            )?;
+            let mut update = tx.prepare_cached(
+                "UPDATE runs SET restarted = ?2
+                 WHERE identity = ?1 AND restarted <> ?2 AND source <> 'manual'",
             )?;
             for run in runs {
-                added += insert.execute(params![
+                let added = insert.execute(params![
                     run.identity,
                     run.source,
                     run.scenario,
@@ -244,12 +260,17 @@ impl Db {
                     run.played_at,
                     run.played_local,
                     run.source_file,
+                    run.restarted,
                     run.sensitivity,
                     run.fov,
                     run.dpi,
                     run.note,
                     now,
                 ])?;
+                changed.added += added;
+                if added == 0 {
+                    changed.updated += update.execute(params![run.identity, run.restarted])?;
+                }
             }
             let mut file_row = tx.prepare_cached(
                 "INSERT INTO import_files (path, size, mtime, status, error, imported_at)
@@ -270,7 +291,7 @@ impl Db {
             }
         }
         tx.commit()?;
-        Ok(added)
+        Ok(changed)
     }
 
     /// Size, modified time and outcome of every stats file read so far, by path.
@@ -389,7 +410,11 @@ fn migrate(conn: &mut Connection) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use crate::importer::{
+        parser::parse_kovaak_csv,
+        pipeline::{ScanOptions, import_folder},
+    };
+    use std::{path::PathBuf, sync::Mutex, time::UNIX_EPOCH};
 
     const TABLES: &[&str] = &[
         "benchmark_difficulties",
@@ -424,6 +449,7 @@ mod tests {
             played_at: 1_793_701_862_000,
             played_local: "2026-11-03T19:31:02".into(),
             source_file: Some(file.into()),
+            restarted: false,
             sensitivity: Some(0.35),
             fov: Some(103.0),
             dpi: None,
@@ -487,6 +513,42 @@ mod tests {
             "duplicates inside one batch count once"
         );
         assert_eq!(db.run_count().unwrap(), 2);
+    }
+
+    #[test]
+    fn importing_a_stored_run_again_changes_only_its_restart_mark() {
+        let mut db = Db::open_in_memory().unwrap();
+        let legacy = NewRun {
+            source: RunSource::Legacy,
+            ..file_run("a.csv", 12.0)
+        };
+        let manual = NewRun {
+            source: RunSource::Manual,
+            identity: "manual-1".into(),
+            ..file_run("b.csv", 13.0)
+        };
+        db.insert_runs(&[legacy.clone(), manual.clone()], 1)
+            .unwrap();
+        let before = db.runs_after(0).unwrap();
+
+        let reread = [&legacy, &manual].map(|run| NewRun {
+            source: RunSource::File,
+            scenario: "Renamed".into(),
+            restarted: true,
+            ..run.clone()
+        });
+        let changed = |added, updated| ImportedRuns { added, updated };
+        assert_eq!(db.record_import(&reread, &[], 2).unwrap(), changed(0, 1));
+        let mut expected = before;
+        expected[0].restarted = true;
+        assert_eq!(db.runs_after(0).unwrap(), expected);
+        assert_eq!(db.record_import(&reread, &[], 3).unwrap(), changed(0, 0));
+
+        assert_eq!(db.record_import(&[legacy], &[], 4).unwrap(), changed(0, 1));
+        assert!(
+            !db.runs_after(0).unwrap()[0].restarted,
+            "the file decides, both ways"
+        );
     }
 
     #[test]
@@ -585,6 +647,88 @@ mod tests {
         drop(db);
         let reopened = Db::open(&path).unwrap();
         assert_eq!(reopened.load_app_data().unwrap().days, days);
+    }
+
+    /// A database whose stats files were all imported before runs had a restart mark.
+    #[test]
+    fn upgrading_reads_every_imported_file_once_more_for_its_restart_mark() {
+        let path = temp_db("version-2");
+        let stats = path.with_file_name("stats");
+        std::fs::create_dir_all(&stats).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(MIGRATIONS[0]).unwrap();
+        conn.execute_batch(MIGRATIONS[1]).unwrap();
+        conn.pragma_update(None, "user_version", 2).unwrap();
+        // Saved at, attempt began at, score.
+        for (saved, start, score) in [
+            ("19.31.02", "19:30:02.100", 712.0),
+            ("19.32.10", "19:32:10.700", 31.0),
+            ("19.33.00", "19:33:00.300", 640.0),
+            ("19.34.00", "19:34:00.900", 25.0),
+        ] {
+            let name = format!("Pasu - Challenge - 2026.11.03-{saved} Stats.csv");
+            let text = format!(
+                "Kill #,Timestamp\n\nScore:,{score}\nScenario:,Pasu\nChallenge Start:,{start}\n"
+            );
+            let file = stats.join(&name);
+            std::fs::write(&file, &text).unwrap();
+            let meta = std::fs::metadata(&file).unwrap();
+            let mtime = meta.modified().unwrap().duration_since(UNIX_EPOCH).unwrap();
+            let run = parse_kovaak_csv(&text, &name, None).unwrap();
+            conn.execute(
+                "INSERT INTO runs (identity, source, scenario_raw, score, played_at, played_local, source_file, created_at)
+                 VALUES (?1, 'file', ?2, ?3, ?4, ?5, ?6, 1)",
+                params![run.identity, run.scenario, run.score, run.played_at, run.played_local, name],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO import_files (path, size, mtime, status, imported_at) VALUES (?1, ?2, ?3, 'imported', 1)",
+                params![file.to_string_lossy(), meta.len() as i64, mtime.as_millis() as i64],
+            )
+            .unwrap();
+        }
+        // The player kept the third run, ignored the fourth and typed one in.
+        conn.execute_batch(
+            "INSERT INTO run_overrides (identity, status, reason, note, updated_at)
+               SELECT identity, 'kept', 'manual', NULL, 5 FROM runs WHERE id = 3;
+             INSERT INTO run_overrides (identity, status, reason, note, updated_at)
+               SELECT identity, 'excluded', 'manual', 'mouse died', 6 FROM runs WHERE id = 4;
+             INSERT INTO runs (identity, source, scenario_raw, score, played_at, played_local, note, created_at)
+               VALUES ('manual-1', 'manual', 'Pasu', 650, 1793701862000, '2026-11-03T19:31:02', 'warm-up', 1);
+             INSERT INTO days (day_key, note, updated_at) VALUES ('2026-11-03', '手腕有点紧', 2);",
+        )
+        .unwrap();
+        drop(conn);
+
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), MIGRATIONS.len() as i64);
+        let before = db.load_app_data().unwrap();
+        let marks = |data: &AppData| {
+            data.runs
+                .iter()
+                .map(|run| run.restarted)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(marks(&before), [false; 5]);
+        drop(db);
+
+        // The import at the next start, even if the app was closed before it ran.
+        let db = Mutex::new(Db::open(&path).unwrap());
+        let import = || import_folder(&db, &stats, ScanOptions::default(), 9, |_, _| {}).unwrap();
+        let first = import();
+        assert_eq!((first.read, first.added, first.updated), (4, 0, 3));
+        let after = db.lock().unwrap().load_app_data().unwrap();
+        assert_eq!(marks(&after), [false, true, true, true, false]);
+        let mut expected = before;
+        for (run, now) in expected.runs.iter_mut().zip(&after.runs) {
+            run.restarted = now.restarted;
+        }
+        expected.last_import_at = Some(9);
+        assert_eq!(after, expected, "nothing but the marks changed");
+        assert_eq!(after.overrides.len(), 2);
+
+        let again = import();
+        assert_eq!((again.read, again.updated), (0, 0), "only once");
     }
 
     #[test]

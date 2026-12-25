@@ -58,6 +58,8 @@ interface ImportSummary {
   files: number;
   read: number;
   added: number;
+  /** Runs stored before whose restart mark changed. */
+  updated: number;
   failed: Array<{ fileName: string; reason: string }>;
 }
 
@@ -227,8 +229,9 @@ export function createTauriData({
           importProgress = progress.done < progress.total ? progress : null;
           core.rebuild();
         }),
-        backend.listen<ImportSummary>("import:finished", () => {
+        backend.listen<ImportSummary>("import:finished", ({ updated }) => {
           importProgress = null;
+          if (updated) void reloadRuns();
           void refreshImportStatus().catch(() => undefined);
         }),
         backend.listen<WatcherStatus>("watcher:status", (status) => applyWatcher(status)),
@@ -268,6 +271,28 @@ export function createTauriData({
       core.announce(runs);
     });
     return fetching;
+  }
+
+  /** Shows the marks an import changed on runs already here; new runs are left to fetchNewRuns, which announces them. */
+  function reloadRuns() {
+    fetching = fetching.then(async () => {
+      await ready;
+      let stored: StoredRun[];
+      try {
+        stored = await backend.invoke<StoredRun[]>("runs_after", { after: 0 });
+      } catch {
+        return;
+      }
+      const byId = new Map(stored.map((run) => [run.identity, run]));
+      core.replace({
+        ...core.state,
+        runs: core.state.runs.map((record) => {
+          const run = byId.get(record.id ?? "");
+          return run ? recordFromRun(run) : record;
+        }),
+      });
+      core.rebuild();
+    });
   }
 
   if (tick && typeof window !== "undefined") {
