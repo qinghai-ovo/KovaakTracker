@@ -206,6 +206,19 @@ test("benchmark sync files KovaaK's flat categories the way its benchmark page d
   ]);
 });
 
+test("benchmark sync also fills a followed difficulty that is not on screen, and does not switch to it", async () => {
+  const saved = savedState();
+  saved.benchmarks[0].difficulties.push({ difficultyName: "Medium", kovaaksBenchmarkId: 2336, rankColors, scenarios: [] });
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(saved) });
+  const kovaak = { categories: { Speed: { scenarios: { "VT Aether": { rank_maxes: [1550, 2150] } } } } };
+  const data = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([]), fetchImpl: benchmarkSites({ kovaak }) });
+  data.setTracked("Viscose Benchmarks S2", "Medium", true);
+  const followed = () => data.getSnapshot().tracked.map((entry) => [entry.difficulty, entry.active, entry.scenarios.length]);
+  assert.deepEqual(followed(), [["Easier", true, 1], ["Medium", false, 0]]);
+  assert.match(await data.syncBenchmark!(), /段位线：Easier · 1 个场景，Medium · 1 个场景/);
+  assert.deepEqual(followed(), [["Easier", true, 1], ["Medium", false, 1]]);
+});
+
 const settle = async (data: { getSnapshot(): { loading: boolean } }) => {
   for (let i = 0; i < 50 && data.getSnapshot().loading; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 };
