@@ -24,18 +24,18 @@ export function BackupImportButton({
   onImport: (file: File) => void;
 }) {
   const data = useTrackerData();
-  const enabled = Boolean(data.importBackup) && !busy;
   const hasData = snapshot.records.length > 0 || Object.keys(snapshot.exclusions).length > 0;
   return (
     <label
-      className={`${primary ? "btn-primary" : "btn-secondary"} file-button${enabled ? "" : " is-disabled"}`}
+      className={`${primary ? "btn-primary" : "btn-secondary"} file-button${data.importBackup && !busy ? "" : " is-disabled"}`}
       title={data.importBackup ? "从导出的备份文件恢复" : "示例数据里不可用"}
     >
       {label}
       <input
         type="file"
         accept=".json,application/json"
-        disabled={!enabled}
+        disabled={!data.importBackup}
+        aria-disabled={busy}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -101,7 +101,7 @@ export function RestoreReportNotice({ snapshot }: { snapshot: TrackerSnapshot })
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {pickFolder ? (
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(() => data.chooseStatsFolder!())}>
+          <button type="button" className="btn-primary" aria-disabled={busy} onClick={() => void run(() => data.chooseStatsFolder!())}>
             {busy ? "导入中…" : "选择 stats 文件夹"}
           </button>
         ) : null}

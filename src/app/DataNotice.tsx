@@ -73,11 +73,11 @@ export function DataNotice({ snapshot }: { snapshot: TrackerSnapshot }) {
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {noThresholds && data.syncBenchmark ? (
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(() => data.syncBenchmark!())}>
+          <button type="button" className="btn-primary" aria-disabled={busy} onClick={() => void run(() => data.syncBenchmark!())}>
             {busy ? "同步中…" : "同步段位线"}
           </button>
         ) : canPick ? (
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(() => data.chooseStatsFolder!())}>
+          <button type="button" className="btn-primary" aria-disabled={busy} onClick={() => void run(() => data.chooseStatsFolder!())}>
             {busy ? "导入中…" : "选择 stats 文件夹"}
           </button>
         ) : (

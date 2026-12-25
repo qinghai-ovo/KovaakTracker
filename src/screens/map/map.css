@@ -48,7 +48,7 @@
 .bench-card__row:last-child { margin-top: auto; }
 /* A sibling laid over the card's last row: a button can't sit inside the card's own button. */
 .bench-card__sync { position: absolute; right: 0; bottom: 0; padding: 10px 16px 14px 8px; border-radius: 16px; font-size: 12px; color: var(--faint); }
-.bench-card__sync:disabled { cursor: default; }
+.bench-card__sync[aria-disabled="true"] { cursor: default; }
 .bench-card__sync-action { font-weight: 500; color: var(--accent); }
 .bench-card__sync:hover .bench-card__sync-action { color: var(--accent-hover); }
 .bench-card__name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

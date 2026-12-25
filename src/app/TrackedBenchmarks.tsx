@@ -267,7 +267,7 @@ function TrackedItem({ entry, summary, dragging, offset, dropBefore, dropAfter, 
         </span>
       </button>
       {!overall && onSync ? (
-        <button type="button" className="bench-card__sync" disabled={syncing} title="从 EVXL 和 KovaaK 读取场景与段位线" onPointerDown={(event) => event.stopPropagation()} onClick={onSync}>
+        <button type="button" className="bench-card__sync" aria-disabled={syncing} title="从 EVXL 和 KovaaK 读取场景与段位线" onPointerDown={(event) => event.stopPropagation()} onClick={onSync}>
           {syncing ? (
             "同步中…"
           ) : (

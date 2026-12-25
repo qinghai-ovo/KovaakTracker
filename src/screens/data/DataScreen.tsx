@@ -128,7 +128,7 @@ export function DataScreen() {
                 type="file"
                 accept=".csv"
                 multiple
-                disabled={busy}
+                aria-disabled={busy}
                 onChange={(event) => {
                   const files = Array.from(event.target.files ?? []);
                   event.target.value = "";
@@ -141,13 +141,14 @@ export function DataScreen() {
               <button
                 type="button"
                 className="btn-secondary"
-                disabled={!data.rescanStatsFolder || !snapshot.statsDir || busy}
+                disabled={!data.rescanStatsFolder || !snapshot.statsDir}
+                aria-disabled={busy}
                 title={data.rescanStatsFolder ? "只读取还没导入过的文件；按住 Shift 点击会全部重新读取" : DESKTOP_ONLY}
                 onClick={(event) => void run(() => data.rescanStatsFolder!({ full: event.shiftKey }))}
               >
                 {snapshot.folderAccess === "needs-permission" ? "授权并扫描" : "重新扫描"}
               </button>
-              <button type="button" className="btn-primary" disabled={!data.chooseStatsFolder || busy} title={data.chooseStatsFolder ? undefined : DESKTOP_ONLY} onClick={() => void run(() => data.chooseStatsFolder!())}>
+              <button type="button" className="btn-primary" disabled={!data.chooseStatsFolder} aria-disabled={busy} title={data.chooseStatsFolder ? undefined : DESKTOP_ONLY} onClick={() => void run(() => data.chooseStatsFolder!())}>
                 {snapshot.statsDir ? "更换文件夹" : "选择 stats 文件夹"}
               </button>
             </>
@@ -351,7 +352,7 @@ function ManualRunForm({ snapshot, editing, onDone }: { snapshot: TrackerSnapsho
         <input className="input" placeholder="可选" value={note} onChange={(event) => setNote(event.target.value)} />
       </label>
       <div style={{ display: "flex", gap: 10 }}>
-        <button type="submit" className="btn-primary" style={{ flex: 1 }} disabled={!valid}>
+        <button type="submit" className="btn-primary" style={{ flex: 1 }} aria-disabled={!valid}>
           保存
         </button>
         {editing ? (

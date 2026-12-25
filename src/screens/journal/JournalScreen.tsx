@@ -75,13 +75,13 @@ export function JournalScreen({ dayParam }: { dayParam: string | null }) {
           <Segmented label="日志粒度" options={MODES} value={mode} onChange={setMode} />
           {mode === "day" ? (
         <div className="journal-daynav">
-          <button type="button" className="journal-daynav__btn" aria-label="上一个训练日" disabled={!previousDay} onClick={() => previousDay && navigate("journal", previousDay)}>
+          <button type="button" className="journal-daynav__btn" aria-label="上一个训练日" aria-disabled={!previousDay} onClick={() => previousDay && navigate("journal", previousDay)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
           <span style={{ fontSize: 15, fontWeight: 600, minWidth: 120, textAlign: "center" }}>{fmtDayHeader(view.selectedDay)}</span>
-          <button type="button" className="journal-daynav__btn" aria-label="下一个训练日" disabled={!nextDay} onClick={() => nextDay && navigate("journal", nextDay)}>
+          <button type="button" className="journal-daynav__btn" aria-label="下一个训练日" aria-disabled={!nextDay} onClick={() => nextDay && navigate("journal", nextDay)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M9 6l6 6-6 6" />
             </svg>
@@ -342,7 +342,7 @@ function SetupCard({ snapshot, dayKey, entered, onChange }: SetupCardProps) {
               );
             })}
           </div>
-          <button type="button" className="btn-secondary" disabled={!Object.keys(entered).length} onClick={() => onChange({})}>
+          <button type="button" className="btn-secondary" aria-disabled={!Object.keys(entered).length} onClick={() => onChange({})}>
             清除单日覆盖
           </button>
         </>

@@ -60,7 +60,7 @@ export function WeeklyReview({ sources }: { sources: BenchmarkSource[] }) {
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>
-          <button type="button" className="btn-secondary" disabled={range.start === thisWeek.start && range.end === thisWeek.end} onClick={() => setRange(thisWeek)}>
+          <button type="button" className="btn-secondary" aria-disabled={range.start === thisWeek.start && range.end === thisWeek.end} onClick={() => setRange(thisWeek)}>
             回到本周
           </button>
           <button type="button" className="btn-primary" onClick={() => void copyMarkdown()}>

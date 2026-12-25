@@ -107,7 +107,7 @@ export function RankSheet({ input, styles, benchmarkLabel, look, onLookChange }:
           <button type="button" className="btn-secondary" aria-expanded={showLook} onClick={() => setShowLook((open) => !open)}>
             {showLook ? "收起外观" : "外观"}
           </button>
-          <button type="button" className="btn-secondary" disabled={exporting === "busy"} onClick={() => void exportImage()}>
+          <button type="button" className="btn-secondary" aria-disabled={exporting === "busy"} onClick={() => void exportImage()}>
             {exporting === "busy" ? "导出中…" : exporting === "failed" ? "导出失败" : "导出图片"}
           </button>
         </div>
