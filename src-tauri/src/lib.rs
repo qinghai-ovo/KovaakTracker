@@ -22,7 +22,6 @@ impl AppDb {
 /// In the command Windows runs at sign-in when "开机时启动" is on: start in the tray.
 const AUTOSTART_ARG: &str = "--autostart";
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // First, so a second launch (the app is often in the tray) only brings the window back
@@ -49,7 +48,6 @@ pub fn run() {
             commands::manual_run_save,
             commands::manual_run_delete,
             commands::alias_set,
-            commands::plan_save,
             commands::day_save,
             commands::setup_save,
             commands::tracked_save,

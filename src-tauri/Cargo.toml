@@ -9,7 +9,6 @@ rust-version = "1.90"
 
 [lib]
 name = "kovaak_tracker_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }

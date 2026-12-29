@@ -314,13 +314,6 @@ impl Db {
         write_alias(&self.conn, alias, now)
     }
 
-    pub fn save_plan(&mut self, items: &[PlanItem]) -> Result<()> {
-        let tx = self.conn.transaction()?;
-        write_plan(&tx, items)?;
-        tx.commit()?;
-        Ok(())
-    }
-
     /// Saves a training day; a day with no mood, note or setup is removed.
     pub fn save_day(&self, day: &DayEntry, now: i64) -> Result<()> {
         write_day(&self.conn, day, now)
@@ -841,7 +834,7 @@ mod tests {
                 target_runs: 0,
             },
         ];
-        db.save_plan(&plan).unwrap();
+        write_plan(&db.conn, &plan).unwrap();
         let day = DayEntry {
             day_key: "2026-11-03".into(),
             mood: json!({ "sleep": "一般" }),

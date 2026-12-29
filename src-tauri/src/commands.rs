@@ -7,8 +7,8 @@ use tauri::State;
 use crate::{
     AppDb,
     db::{
-        Alias, AppData, BenchmarkDifficulty, DayEntry, Db, NewRun, PlanItem, Restore, RunOverride,
-        RunSource, Setup, StoredRun, TrackedBenchmark,
+        Alias, AppData, BenchmarkDifficulty, DayEntry, Db, NewRun, Restore, RunOverride, RunSource,
+        Setup, StoredRun, TrackedBenchmark,
     },
     importer::{AUTO_IMPORT_KEY, STATS_DIR_KEY, now_ms},
 };
@@ -64,11 +64,6 @@ pub fn manual_run_delete(db: State<'_, AppDb>, identity: String) -> Result<(), S
 #[tauri::command]
 pub fn alias_set(db: State<'_, AppDb>, alias: Alias) -> Result<(), String> {
     with_db(&db, |db| db.set_alias(&alias, now_ms()))
-}
-
-#[tauri::command]
-pub fn plan_save(db: State<'_, AppDb>, items: Vec<PlanItem>) -> Result<(), String> {
-    with_db(&db, |db| db.save_plan(&items))
 }
 
 #[tauri::command]
