@@ -1,4 +1,5 @@
-import { progressPercentForScore, rankForScore } from "./rank.ts";
+import { isDayInRange, previousTrainingWeek } from "./day.ts";
+import { progressPercentForScore, rankIndexForScore } from "./rank.ts";
 import { average, localDateKey } from "./stats.ts";
 import type { BenchmarkScenario, ScoreRecord } from "./types.ts";
 
@@ -17,8 +18,6 @@ export interface WeeklyScenarioSummary {
 export interface WeeklyCategorySummary {
   key: string;
   label: string;
-  category: string;
-  subcategory: string;
   scenarioCount: number;
   trainedScenarioCount: number;
   currentProgressAvg: number;
@@ -33,25 +32,20 @@ export interface WeeklyReview {
   weakCategories: WeeklyCategorySummary[];
 }
 
-export function previousWeekRange(range: WeekRange): WeekRange {
-  return { start: shiftDateKey(range.start, -7), end: shiftDateKey(range.end, -7) };
-}
-
 export function buildWeeklyReview({
   currentRange,
-  previousRange = previousWeekRange(currentRange),
   rankColors = {},
   recordsForScenario,
   scenarios,
   dayKeyOf = localDateKey,
 }: {
   currentRange: WeekRange;
-  previousRange?: WeekRange;
   rankColors?: Record<string, string>;
   recordsForScenario: (scenarioName: string) => ScoreRecord[];
   scenarios: BenchmarkScenario[];
   dayKeyOf?: (date: string) => string;
 }): WeeklyReview {
+  const previousRange = previousTrainingWeek(currentRange);
   const groups = new Map<string, { category: string; subcategory: string; scenarios: BenchmarkScenario[] }>();
   scenarios.forEach((scenario) => {
     const category = scenario.category || "-";
@@ -75,8 +69,6 @@ export function buildWeeklyReview({
       return {
         key,
         label: `${group.category} / ${group.subcategory}`,
-        category: group.category,
-        subcategory: group.subcategory,
         scenarioCount: group.scenarios.length,
         trainedScenarioCount: trainedCurrentScenarios.length,
         currentProgressAvg,
@@ -117,28 +109,18 @@ function weeklyScenarioSummary(
   dayKeyOf: (date: string) => string,
 ): WeeklyScenarioSummary {
   const scores = records
-    .filter((record) => isDateInRange(dayKeyOf(record.date), range))
+    .filter((record) => isDayInRange(dayKeyOf(record.date), range))
     .map((record) => record.score)
     .filter((score) => Number.isFinite(score) && score > 0);
   const avgScore = average(scores);
   const progress = progressPercentForScore(avgScore, scenario.rankMaxes || []);
-  const rank = rankForScore(avgScore, scenario.rankMaxes || [], rankColors);
-  return { scenarioName: scenario.name, avgScore, progress, rankName: rank?.name || "-" };
+  return { scenarioName: scenario.name, avgScore, progress, rankName: rankNameForScore(avgScore, scenario.rankMaxes || [], Object.keys(rankColors)) };
 }
 
-function isDateInRange(dateKey: string, range: WeekRange): boolean {
-  return Boolean(dateKey) && dateKey >= range.start && dateKey <= range.end;
-}
-
-function shiftDateKey(dateKey: string, days: number): string {
-  return localDateKey(shiftDate(new Date(`${dateKey}T00:00:00`), days));
-}
-
-function shiftDate(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setHours(0, 0, 0, 0);
-  next.setDate(next.getDate() + days);
-  return next;
+function rankNameForScore(score: number | null, thresholds: number[], rankNames: string[]): string {
+  if (score === null || !thresholds.length || !rankNames.length) return "-";
+  const index = rankIndexForScore(score, thresholds);
+  return index < 0 ? "未定级" : rankNames[index] || rankNames.at(-1) || "-";
 }
 
 function formatPercent(value: number): string {

@@ -157,7 +157,6 @@ export interface TrackerData {
   /** Hide a raw scenario name from the unmatched list, or bring it back. */
   setScenarioHidden(rawName: string, hidden: boolean): void;
 
-  addToPlan(scenarioName: string, targetRuns?: number): void;
   updateSettings(patch: Partial<ScreenSettings>): void;
   updatePreferences(patch: Partial<AppPreferences>): void;
   updateSetup(patch: Partial<SetupProfile>): void;

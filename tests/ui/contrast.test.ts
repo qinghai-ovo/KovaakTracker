@@ -21,7 +21,6 @@ const TEXT: Record<string, string[]> = {
   "--warn-ink": ["--warn-soft"],
   "--suggestion-ink": ["--accent-tint"],
   "--bg": ["--text"],
-  "--on-ink-best": ["--text"],
   "--on-ink-up": ["--text"],
   "--on-ink-down": ["--text"],
 };

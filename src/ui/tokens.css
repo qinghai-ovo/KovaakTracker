@@ -73,7 +73,6 @@
   --role-avg: var(--text-2);
   --level-band: light-dark(rgba(91, 101, 119, 0.16), rgba(154, 166, 186, 0.17));
   --on-ink-pb: light-dark(#f3c64e, #8a5a00);
-  --on-ink-best: light-dark(#67d4ea, #0e7490);
   --on-ink-up: light-dark(#9cbcff, #1d55d4);
   --on-ink-down: light-dark(#ffb37a, #b04e08);
 

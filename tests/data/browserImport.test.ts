@@ -55,8 +55,8 @@ test("mergeImport replaces re-read files and tracks failures per file", () => {
     [first],
     [reread],
     [
-      { fileName: "f1.csv", success: true, failureReason: "", dateSource: "csv", matchedCurrentBenchmark: true },
-      { fileName: "bad.csv", success: false, failureReason: "missing-score", dateSource: "", matchedCurrentBenchmark: false },
+      { fileName: "f1.csv", success: true, failureReason: "", dateSource: "csv" },
+      { fileName: "bad.csv", success: false, failureReason: "missing-score", dateSource: "" },
     ],
     [{ fileName: "old.csv", reason: "文件为空" }, { fileName: "f1.csv", reason: "读取失败" }],
   );
@@ -93,7 +93,6 @@ test("choosing the stats folder imports runs into the record store", async () =>
   const stored = await recordStore.loadAll();
   assert.equal(stored.length, 2);
   assert.equal(stored[0].scenario, "Smoothbot Arm");
-  assert.equal(stored[0].metadata?.rawMetadata, undefined, "raw CSV fields are not kept");
   assert.equal(stored[0].metadata?.dpi, 1600);
   assert.equal(parseAppStore(storage.getItem(APP_STORAGE_KEY)).failedImports.length, 1);
 
@@ -158,10 +157,10 @@ test("a folder pick that comes back empty points to Chrome/Edge and changes noth
 });
 
 test("backup round trip restores runs and the new UI's own state", async () => {
-  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(savedState()) });
+  const plan = [{ scenarioName: "Smoothbot Arm", targetRuns: 3 }];
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(savedState()), [APP_STORAGE_KEY]: JSON.stringify({ plan }) });
   const data = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([statsFile("Smoothbot Arm", 2740, "2026.11.05-19.31.00")]) });
   await data.chooseStatsFolder!();
-  data.addToPlan("Smoothbot Arm");
   data.updatePreferences({ theme: "dark" });
   const backup = JSON.stringify(data.backup!());
 
@@ -170,7 +169,7 @@ test("backup round trip restores runs and the new UI's own state", async () => {
   const message = await restored.importBackup!({ text: async () => backup } as File);
   assert.equal(message, "已恢复 1 局成绩");
   assert.equal(restored.getSnapshot().records.length, 1);
-  assert.deepEqual(restored.getSnapshot().plan, [{ scenarioName: "Smoothbot Arm", targetRuns: 3 }]);
+  assert.deepEqual(restored.getSnapshot().plan, plan);
   assert.equal(restored.getSnapshot().preferences.theme, "dark");
   await assert.rejects(restored.importBackup!({ text: async () => "{\"hello\":1}" } as File), /不是可识别的备份文件/);
 });
@@ -271,7 +270,9 @@ test("runs the classic app kept in localStorage move into the record store", asy
   await settle(data);
   assert.equal(data.getSnapshot().loading, false);
   assert.equal(data.getSnapshot().records.length, 1);
-  assert.deepEqual((await recordStore.loadAll()).map((record) => record.id), ["csv:old"]);
+  const [moved, ...others] = await recordStore.loadAll();
+  assert.deepEqual([moved.id, others.length], ["csv:old", 0]);
+  assert.deepEqual(moved.metadata, { sourceFile: "old.csv", sourceType: "csv" }, "raw CSV fields older versions saved are dropped");
   assert.equal(JSON.parse(storage.getItem(LEGACY_STORAGE_KEY)!).csvRecords.length, 0, "localStorage is freed");
   // A second start reads the record store, not localStorage.
   const again = createBrowserData({ storage, clock, watch: false, folderApi: fakeFolder([]), recordStore });

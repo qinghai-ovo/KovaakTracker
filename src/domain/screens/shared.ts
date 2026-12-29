@@ -75,8 +75,6 @@ export function rankViewFromProgress(progress: number, names: string[]): RankVie
 
 export interface ClassifiedRun {
   record: ScoreRecord;
-  /** Excluded by the user, by the zero-score rule or as restarted before the end. */
-  excluded: boolean;
   /** Excluded because the player restarted it before the end. */
   restarted: boolean;
   suspicious: boolean;
@@ -92,7 +90,6 @@ export function classifyRuns(records: ScoreRecord[], exclusions: Record<string, 
     const { status, reason } = flags[recordKey(record)] ?? {};
     return {
       record,
-      excluded: status === "excluded",
       restarted: reason === "restarted",
       suspicious: status === "suspicious",
       counts: countsTowardMetrics(record, flags, policy),

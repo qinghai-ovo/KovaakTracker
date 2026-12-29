@@ -116,7 +116,6 @@ export function parseKovaakCsvWithStatus(text: string, fileName: string, lastMod
     success: false,
     failureReason: "",
     dateSource: "",
-    matchedCurrentBenchmark: false,
   };
   const rows = parseCsv(text).filter((row) => row.some((cell) => String(cell).trim()));
   if (!rows.length) {
@@ -156,15 +155,12 @@ export function parseKovaakCsvWithStatus(text: string, fileName: string, lastMod
   const csvDate = parseKovaakDate(dateText);
   const date = fileNameDate || csvDate || new Date(lastModified || Date.now());
   const restarted = isRestarted(pick(byHeader, ["challenge start"]) || pick(byKeyValue, ["challenge start"]), fileNameDate);
-  const matchedScenarioName = matchScenarioName(scenarioName);
-  const matchedScenario = matchedScenarioName || scenarioName;
-  const rawMetadata = buildRawMetadata(byKeyValue, byHeader);
-  const sensitivity = metadataNumber(pick(byHeader, ["sensitivity", "sens"]) || pick(byKeyValue, ["sensitivity", "sens"]));
-  const fov = metadataNumber(pick(byHeader, ["fov", "field of view"]) || pick(byKeyValue, ["fov", "field of view"]));
-  const dpi = metadataNumber(pick(byHeader, ["dpi", "mouse dpi"]) || pick(byKeyValue, ["dpi", "mouse dpi"]));
+  const matchedScenario = matchScenarioName(scenarioName) || scenarioName;
+  const sensitivity = parseNumber(pick(byHeader, ["sensitivity", "sens"]) || pick(byKeyValue, ["sensitivity", "sens"]));
+  const fov = parseNumber(pick(byHeader, ["fov", "field of view"]) || pick(byKeyValue, ["fov", "field of view"]));
+  const dpi = parseNumber(pick(byHeader, ["dpi", "mouse dpi"]) || pick(byKeyValue, ["dpi", "mouse dpi"]));
   status.dateSource = fileNameDate ? "filename" : csvDate ? "csv" : "fallback";
   status.success = true;
-  status.matchedCurrentBenchmark = Boolean(matchedScenarioName);
   return {
     status,
     record: {
@@ -182,50 +178,7 @@ export function parseKovaakCsvWithStatus(text: string, fileName: string, lastMod
         ...(Number.isFinite(sensitivity) ? { sensitivity } : {}),
         ...(Number.isFinite(fov) ? { fov } : {}),
         ...(Number.isFinite(dpi) ? { dpi } : {}),
-        rawMetadata,
       },
     },
   };
-}
-
-function metadataNumber(value: string): number {
-  const parsed = parseNumber(value);
-  return Number.isFinite(parsed) ? parsed : NaN;
-}
-
-function cleanRawMetadata(value: Record<string, string | undefined>): Record<string, string> {
-  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => Boolean(entry[0]) && entry[1] !== undefined && String(entry[1]).trim() !== ""));
-}
-
-const rawMetadataFields = [
-  "scenario",
-  "scenario name",
-  "challenge",
-  "challenge name",
-  "map",
-  "name",
-  "score",
-  "final score",
-  "challenge score",
-  "score (final)",
-  "challenge start",
-  "challenge start time",
-  "date",
-  "time",
-  "timestamp",
-  "sensitivity",
-  "sens",
-  "fov",
-  "field of view",
-  "dpi",
-  "mouse dpi",
-];
-
-function buildRawMetadata(byKeyValue: Record<string, string | undefined>, byHeader: Record<string, string | undefined>): Record<string, string> {
-  const raw: Record<string, string | undefined> = { ...byKeyValue };
-  rawMetadataFields.forEach((field) => {
-    const key = normalizeFieldName(field);
-    if (byHeader[key] !== undefined) raw[key] = byHeader[key];
-  });
-  return cleanRawMetadata(raw);
 }

@@ -26,7 +26,6 @@ test("week comparison uses training weeks and ignores future runs", () => {
   assert.equal(week.current, 130);
   assert.equal(week.previous, 340 / 3);
   assert.equal(week.currentRuns, 2);
-  assert.equal(week.previousRuns, 3);
   assert.ok(Math.abs((week.deltaPercent ?? 0) - ((130 - 340 / 3) / (340 / 3)) * 100) < 1e-9);
   assert.equal(weekComparison(runs.slice(0, 2), { now }).deltaPercent, null);
 });

@@ -30,7 +30,6 @@ export interface WeekComparison {
   current: number | null;
   previous: number | null;
   currentRuns: number;
-  previousRuns: number;
   /** Change of the weekly average score in percent, null unless both weeks have runs. */
   deltaPercent: number | null;
 }
@@ -52,7 +51,6 @@ export function weekComparison(runs: Run[], { now, dayStartHour = DEFAULT_DAY_ST
     current,
     previous,
     currentRuns: currentScores.length,
-    previousRuns: previousScores.length,
     deltaPercent: current !== null && previous ? ((current - previous) / previous) * 100 : null,
   };
 }

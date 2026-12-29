@@ -16,13 +16,12 @@ test("a stats file gives the run, its local start time from the file name and th
   const csv = "Scenario,Score,OverShots,Challenge Start,Sensitivity,FOV,DPI\nVT Smoothbot,1234,999,2026-05-21T02:47:26,0.3,103,1600";
   const { status, record } = parseKovaakCsvWithStatus(csv, file, new Date(2026, 4, 1).getTime(), { matchScenarioName });
 
-  assert.deepEqual([status.success, status.dateSource, status.matchedCurrentBenchmark], [true, "filename", true]);
+  assert.deepEqual([status.success, status.dateSource], [true, "filename"]);
   assert.equal(record?.scenario, "VT Smoothbot");
   assert.equal(record?.score, 1234);
   assert.equal(record?.date, new Date(2026, 4, 21, 2, 47, 26).toISOString(), "the file name holds the player's local time");
   assert.equal(trainingDayKey(record!.date), "2026-05-20", "02:47 still belongs to the previous training day");
-  const { rawMetadata: _unread, ...metadata } = record!.metadata!;
-  assert.deepEqual(metadata, { sourceFile: file, sourceType: "csv", sensitivity: 0.3, fov: 103, dpi: 1600 });
+  assert.deepEqual(record?.metadata, { sourceFile: file, sourceType: "csv", sensitivity: 0.3, fov: 103, dpi: 1600 });
 });
 
 test("a scenario named '… - Challenge' counts toward the benchmark scenario", () => {
