@@ -31,7 +31,6 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
   );
 }
 
-/** One settings row: label + help on the left, control on the right. */
 export function SettingRow({ label, help, htmlFor, children }: { label: string; help?: ReactNode; htmlFor?: string; children: ReactNode }) {
   const text = (
     <>

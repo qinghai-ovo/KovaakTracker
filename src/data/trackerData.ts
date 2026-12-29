@@ -81,7 +81,7 @@ export interface TodayPlanItem {
 
 /** Everything the screens need, as one immutable snapshot. */
 export interface TrackerSnapshot {
-  /** fixture: built-in sample data; browser: the classic app's saved data in this browser; tauri: desktop backend. */
+  /** fixture: built-in sample data; browser: data saved in this browser; tauri: the desktop app's database. */
   source: "fixture" | "browser" | "tauri";
   benchmark: BenchmarkInfo;
   /** Followed benchmarks in the player's order; always includes the active one. */
@@ -143,7 +143,6 @@ export interface ManualRunInput {
  */
 export interface TrackerData {
   getSnapshot(): TrackerSnapshot;
-  /** Called whenever the snapshot changes. */
   subscribe(listener: () => void): () => void;
   onEvent(listener: (event: TrackerEvent) => void): () => void;
 

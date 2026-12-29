@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::{Db, NewRun, Result, RunOverride, RunSource};
 
-/// The plan isn't per day yet (roadmap M4); the one standing plan is kept under this day key.
+/// Day key of the one plan a player has. Plans were never kept per day, and no screen shows them anymore.
 const STANDING_PLAN: &str = "";
 
 /// Folder next to the database for copies made before a restore.

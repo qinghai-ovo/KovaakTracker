@@ -1,5 +1,5 @@
 // Browser access to the KovaaK stats folder (File System Access API, Chrome / Edge).
-// The folder handle is stored in the same IndexedDB slot as the classic app, so both share it.
+// The IndexedDB slot of the folder handle is the old app's, so a folder chosen there is still remembered.
 import type { CsvReadableFile } from "../services/fileImport.ts";
 import { loadHandle, saveHandle } from "../services/storage.ts";
 

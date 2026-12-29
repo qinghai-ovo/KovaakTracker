@@ -103,7 +103,7 @@ export interface Restore {
   settings: Record<string, unknown>;
 }
 
-/** Settings keys, one value each (see ARCHITECTURE 5.2). */
+/** Settings keys, one value each. */
 export const SETTING = {
   statsDir: "source.statsDir",
   autoImport: "source.autoImport",

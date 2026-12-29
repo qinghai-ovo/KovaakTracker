@@ -67,8 +67,8 @@ export interface JournalView {
 }
 
 /**
- * The classic app's weekly review under the new UI's rules: only runs that count (not ignored, suspicious per the
- * setting), grouped by training day, so a run at 02:30 on Monday still belongs to the week before.
+ * The weekly review over the runs that count (not ignored, suspicious per the setting),
+ * grouped by training day, so a run at 02:30 on Monday still belongs to the week before.
  */
 export function weeklyReviewScreen(input: ScreenInput, currentRange: WeekRange): WeeklyReview {
   const settings = resolveSettings(input.settings);
@@ -130,7 +130,6 @@ export function journalScreen(input: JournalInput): JournalView {
   const minutesOn = (dayKey: string) => trainingMinutes(datesByDay.get(dayKey) || []);
   const trainingDays = [...datesByDay.keys()].sort();
 
-  // Heatmap: the current week and the weeks before it.
   const weekCount = input.weeks ?? 16;
   const firstMonday = shiftDayKey(trainingWeekRange(input.now, settings.dayStartHour).start, -7 * (weekCount - 1));
   const weeks: HeatCell[][] = Array.from({ length: weekCount }, (_, week) =>
@@ -145,7 +144,6 @@ export function journalScreen(input: JournalInput): JournalView {
   let trainedLast30 = 0;
   for (let offset = 0; offset < 30; offset += 1) if (datesByDay.has(shiftDayKey(today, -offset))) trainedLast30 += 1;
 
-  // Timeline blocks for the selected day.
   const dayRuns = allRuns.filter(({ run }) => dayOf(run.record.date) === selectedDay).sort((a, b) => new Date(a.run.record.date).getTime() - new Date(b.run.record.date).getTime());
   const blocks: JournalBlock[] = [];
   dayRuns.forEach(({ run, snapshot }) => {

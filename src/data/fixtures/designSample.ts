@@ -1,4 +1,4 @@
-// Sample data from the v2 design canvas (Today / Map screens), turned into real records.
+// The sample library behind ?demo, also the data of many tests.
 import { localIso } from "../../domain/day.ts";
 import type { BenchmarkScenario, ScoreRecord } from "../../domain/types.ts";
 
@@ -14,20 +14,17 @@ export const rankColors: Record<string, string> = {
   Seal: "#F5BDE8",
 };
 
-/** Design sample thresholds: round(base * (1 + 0.12 i) / 10) * 10. */
 export function sampleThresholds(base: number): number[] {
   return Array.from({ length: 9 }, (_, i) => Math.round((base * (1 + 0.12 * i)) / 10) * 10);
 }
 
-/** "Now" in the design: Tuesday 2026-11-03, 21:00 local time. */
+/** The sample library's clock: Tuesday 2026-11-03, 21:00 local time. */
 export const NOW = new Date(2026, 10, 3, 21, 0, 0);
 
 function run(scenario: string, score: number, date: Date): ScoreRecord {
   const iso = localIso(date);
   return { id: `${scenario}|${iso}|${score}`, scenario, score, date: iso, source: "csv" };
 }
-
-// ---- Today screen -------------------------------------------------------
 
 export const todayPlan = [
   { name: "Smoothbot Arm", category: "Control Tracking", sub: "Arm", base: 2000, target: 4, hist: [2580, 2620, 2550, 2700, 2660, 2610, 2690, 2720, 2640, 2700], today: [2610, 2702, 980, 2740] },
@@ -50,7 +47,7 @@ export function todayFixture() {
     // History: one run per day over the previous 10 days, at 20:00.
     item.hist.forEach((score, i) => records.push(run(item.name, score, new Date(2026, 10, 3 - (item.hist.length - i), 20, 0))));
   });
-  // Today's runs in the order the design's live feed shows them, two minutes apart from 19:31.
+  // Today's runs, two minutes apart from 19:31.
   let minute = 19 * 60 + 31;
   todayPlan.forEach((item) => {
     item.today.forEach((score) => {
@@ -60,8 +57,6 @@ export function todayFixture() {
   });
   return { scenarios, records, plan: todayPlan.map((item) => ({ scenarioName: item.name, targetRuns: item.target })) };
 }
-
-// ---- Map screen ---------------------------------------------------------
 
 /** [category, subcategory, scenario, base, personal best, this-week avg, last-week avg, runs this week] */
 export const mapRows: Array<[string, string, string, number, number, number, number, number]> = [
@@ -107,8 +102,6 @@ export function recordsLookup(records: ScoreRecord[]) {
   return (scenarioName: string) => records.filter((record) => record.scenario === scenarioName);
 }
 
-// ---- Whole demo library -------------------------------------------------
-
 /**
  * One consistent library for the demo app: all 16 Map scenarios, where the six Today plan
  * scenarios use their run-by-run history and the rest use the Map weekly summary.
@@ -123,8 +116,6 @@ export function demoDataset() {
     plan: today.plan,
   };
 }
-
-// ---- Extra demo material for the Data and Journal screens ----------------
 
 function seeded(seed: number) {
   let state = seed >>> 0;

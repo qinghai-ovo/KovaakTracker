@@ -1,5 +1,3 @@
-/* Design tokens: the light theme is the v2 design canvas's "polar daylight". */
-
 /* data-theme is the chosen preference (src/app/useTheme.ts). It only sets color-scheme, which picks the side of every light-dark() color. */
 :root { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

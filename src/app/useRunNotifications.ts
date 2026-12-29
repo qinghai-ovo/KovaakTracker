@@ -61,7 +61,6 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return (await Notification.requestPermission()) === "granted";
 }
 
-/** True when the browser has been told not to let this page notify. */
 export function notificationsBlocked(): boolean {
   return !isTauri() && typeof Notification !== "undefined" && Notification.permission === "denied";
 }

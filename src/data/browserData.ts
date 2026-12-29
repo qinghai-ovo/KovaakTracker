@@ -213,8 +213,6 @@ export function createBrowserData({
     }, 30_000);
   }
 
-  // ---- Stats import ---------------------------------------------------------------
-
   const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   /** Parses the given files and merges them into the saved runs. */
@@ -322,8 +320,6 @@ export function createBrowserData({
     });
   }
 
-  // ---- Benchmark sync ---------------------------------------------------------------
-
   async function syncBenchmark(): Promise<string> {
     let result;
     try {
@@ -340,8 +336,6 @@ export function createBrowserData({
     core.change({ type: "benchmarksSynced", benchmarks: result.benchmarks, at: clock().toISOString() });
     return result.messages.join(" · ");
   }
-
-  // ---- Backup ------------------------------------------------------------------------
 
   /** Replaces everything with a backup (this app's or the old app's format). */
   async function importBackup(file: File): Promise<string> {

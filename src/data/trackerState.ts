@@ -192,8 +192,6 @@ export function manualRecord(id: string, input: ManualRunInput): ScoreRecord {
   return { id, scenario: input.scenario, score: input.score, date: new Date(input.date).toISOString(), note: input.note, source: "manual" };
 }
 
-// ---- Followed benchmarks --------------------------------------------------------------------
-
 const refId = (ref: TrackedRef) => trackedId(ref.benchmark, ref.difficulty);
 
 type Selection = Pick<TrackerState, "benchmarks" | "selected">;
@@ -238,8 +236,6 @@ function select(state: TrackerState, ref: TrackedRef): TrackerState {
   return { ...state, tracked: followedWith(state, ref), selected: ref };
 }
 
-// ---- Reading saved values ---------------------------------------------------------------------
-
 const STABLE_WINDOWS: StableWindow[] = ["last10", "last20", "week"];
 const POLICIES: SuspiciousPolicy[] = ["ignore", "warn"];
 const THEMES: AppPreferences["theme"][] = ["light", "dark", "system"];
@@ -279,8 +275,6 @@ export function parsePreferences(value: Partial<Record<keyof AppPreferences, unk
     rankSheet: normalizeDailyReviewTableSettings((value.rankSheet as Partial<DailyReviewTableSettings> | undefined) ?? classicTable),
   };
 }
-
-// ---- Snapshot ---------------------------------------------------------------------------------
 
 /** What a source knows beyond the saved state: its clock and what is happening right now. */
 export interface LiveStatus {
@@ -371,8 +365,6 @@ export function snapshotOf(state: TrackerState, source: TrackerSnapshot["source"
     ...live,
   };
 }
-
-// ---- What every source shares -----------------------------------------------------------------
 
 type ChangeMethods = Pick<
   TrackerData,
