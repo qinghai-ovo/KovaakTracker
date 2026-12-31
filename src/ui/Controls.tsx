@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
-  disabled?: boolean;
-  title?: string;
 }
 
 export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: SegmentedOption<T>[]; value: T; onChange: (value: T) => void }) {
@@ -16,8 +14,6 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           type="button"
           className="segmented__item"
           aria-pressed={option.value === value}
-          disabled={option.disabled}
-          title={option.title}
           onClick={() => onChange(option.value)}
         >
           {option.label}
@@ -35,7 +31,6 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
   );
 }
 
-/** One settings row: label + help on the left, control on the right. */
 export function SettingRow({ label, help, htmlFor, children }: { label: string; help?: ReactNode; htmlFor?: string; children: ReactNode }) {
   const text = (
     <>
@@ -57,11 +52,11 @@ export function SettingRow({ label, help, htmlFor, children }: { label: string; 
   );
 }
 
-export function TextField({ label, value, onChange, placeholder, inputMode }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; inputMode?: "numeric" | "decimal" | "text" }) {
+export function TextField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
   return (
     <label className="field">
       <span className="field__label">{label}</span>
-      <input className="input" value={value} placeholder={placeholder} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} />
+      <input className="input" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }

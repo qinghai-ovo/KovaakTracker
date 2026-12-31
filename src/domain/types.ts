@@ -19,7 +19,6 @@ export interface CsvMetadata {
   sensitivity?: number;
   fov?: number;
   dpi?: number;
-  rawMetadata?: Record<string, string>;
 }
 
 export interface RecordExclusion {
@@ -123,16 +122,9 @@ export interface CsvImportStatus {
   success: boolean;
   failureReason: "" | "empty" | "missing-scenario" | "missing-score" | "read-error";
   dateSource: "" | "filename" | "csv" | "fallback";
-  matchedCurrentBenchmark: boolean;
 }
 
 export interface CsvParseResult {
   record: ScoreRecord | null;
   status: CsvImportStatus;
-}
-
-export interface RankResult {
-  name: string;
-  next: { name: string; need: number } | null;
-  color: string;
 }

@@ -4,7 +4,6 @@
 import { toggleRecordCounted, type SuspiciousPolicy } from "../domain/exclusions.ts";
 import type { StableWindow } from "../domain/metrics.ts";
 import { normalizeSetupOverride } from "../domain/reviewInputs.ts";
-import { sameScenario } from "../domain/scenario.ts";
 import type { ScenarioAliases } from "../domain/screens/data.ts";
 import { defaultScreenSettings, type ScreenSettings } from "../domain/screens/shared.ts";
 import type { Benchmark, DailyReviewTableSettings, RecordExclusion, ScoreRecord, SetupProfile } from "../domain/types.ts";
@@ -70,7 +69,6 @@ export type TrackerAction =
   | { type: "deleteManualRun"; id: string }
   | { type: "confirmAlias"; rawName: string; scenarioName: string }
   | { type: "setScenarioHidden"; rawName: string; hidden: boolean }
-  | { type: "addToPlan"; scenarioName: string; targetRuns: number }
   | { type: "updateSettings"; patch: Partial<ScreenSettings> }
   | { type: "updatePreferences"; patch: Partial<AppPreferences> }
   | { type: "updateSetup"; patch: Partial<SetupProfile> }
@@ -107,9 +105,6 @@ export function reduce(state: TrackerState, action: TrackerAction): TrackerState
       const others = state.hiddenScenarios.filter((name) => name !== action.rawName);
       return { ...state, hiddenScenarios: action.hidden ? [...others, action.rawName] : others };
     }
-    case "addToPlan":
-      if (state.plan.some((item) => sameScenario(item.scenarioName, action.scenarioName))) return state;
-      return { ...state, plan: [...state.plan, { scenarioName: action.scenarioName, targetRuns: action.targetRuns }] };
     case "updateSettings":
       return { ...state, settings: { ...state.settings, ...action.patch } };
     case "updatePreferences":
@@ -197,8 +192,6 @@ export function manualRecord(id: string, input: ManualRunInput): ScoreRecord {
   return { id, scenario: input.scenario, score: input.score, date: new Date(input.date).toISOString(), note: input.note, source: "manual" };
 }
 
-// ---- Followed benchmarks --------------------------------------------------------------------
-
 const refId = (ref: TrackedRef) => trackedId(ref.benchmark, ref.difficulty);
 
 type Selection = Pick<TrackerState, "benchmarks" | "selected">;
@@ -243,8 +236,6 @@ function select(state: TrackerState, ref: TrackedRef): TrackerState {
   return { ...state, tracked: followedWith(state, ref), selected: ref };
 }
 
-// ---- Reading saved values ---------------------------------------------------------------------
-
 const STABLE_WINDOWS: StableWindow[] = ["last10", "last20", "week"];
 const POLICIES: SuspiciousPolicy[] = ["ignore", "warn"];
 const THEMES: AppPreferences["theme"][] = ["light", "dark", "system"];
@@ -284,8 +275,6 @@ export function parsePreferences(value: Partial<Record<keyof AppPreferences, unk
     rankSheet: normalizeDailyReviewTableSettings((value.rankSheet as Partial<DailyReviewTableSettings> | undefined) ?? classicTable),
   };
 }
-
-// ---- Snapshot ---------------------------------------------------------------------------------
 
 /** What a source knows beyond the saved state: its clock and what is happening right now. */
 export interface LiveStatus {
@@ -377,8 +366,6 @@ export function snapshotOf(state: TrackerState, source: TrackerSnapshot["source"
   };
 }
 
-// ---- What every source shares -----------------------------------------------------------------
-
 type ChangeMethods = Pick<
   TrackerData,
   | "toggleRunCounted"
@@ -387,7 +374,6 @@ type ChangeMethods = Pick<
   | "deleteManualRun"
   | "confirmAlias"
   | "setScenarioHidden"
-  | "addToPlan"
   | "updateSettings"
   | "updatePreferences"
   | "updateSetup"
@@ -478,7 +464,6 @@ export function trackerCore({
       deleteManualRun: (id) => change({ type: "deleteManualRun", id }),
       confirmAlias: (rawName, scenarioName) => change({ type: "confirmAlias", rawName, scenarioName }),
       setScenarioHidden: (rawName, hidden) => change({ type: "setScenarioHidden", rawName, hidden }),
-      addToPlan: (scenarioName, targetRuns = 3) => change({ type: "addToPlan", scenarioName, targetRuns }),
       updateSettings: (patch) => change({ type: "updateSettings", patch }),
       updatePreferences: (patch) => change({ type: "updatePreferences", patch }),
       updateSetup: (patch) => change({ type: "updateSetup", patch }),

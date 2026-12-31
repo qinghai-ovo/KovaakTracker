@@ -13,13 +13,11 @@ function confirmText(snapshot: TrackerSnapshot, fileName: string): string {
 export function BackupImportButton({
   snapshot,
   label = "导入备份",
-  primary = false,
   busy,
   onImport,
 }: {
   snapshot: TrackerSnapshot;
   label?: string;
-  primary?: boolean;
   busy: boolean;
   onImport: (file: File) => void;
 }) {
@@ -27,7 +25,7 @@ export function BackupImportButton({
   const hasData = snapshot.records.length > 0 || Object.keys(snapshot.exclusions).length > 0;
   return (
     <label
-      className={`${primary ? "btn-primary" : "btn-secondary"} file-button${data.importBackup && !busy ? "" : " is-disabled"}`}
+      className={`btn-secondary file-button${data.importBackup && !busy ? "" : " is-disabled"}`}
       title={data.importBackup ? "从导出的备份文件恢复" : "示例数据里不可用"}
     >
       {label}

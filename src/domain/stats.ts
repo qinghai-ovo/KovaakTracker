@@ -24,10 +24,6 @@ export function quantile(values: Array<number | null | undefined>, q: number): n
   return valid[lower] + (valid[upper] - valid[lower]) * (position - lower);
 }
 
-export function daysBetween(date: Date, now: Date): number {
-  return (now.getTime() - date.getTime()) / 86_400_000;
-}
-
 export function dedupeRecords<T extends ScoreRecord>(records: T[]): T[] {
   return [...new Map(records.map((record) => [record.id || `${record.scenario}:${record.date}:${record.score}`, record])).values()];
 }

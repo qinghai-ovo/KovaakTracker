@@ -4,7 +4,7 @@ import type { AppState, CsvImportStatus, ScoreRecord } from "../domain/types.ts"
 import { browserFetch, LocalDevProxyUnavailableError } from "../services/browserFetch.ts";
 import { parseKovaakCsvWithStatus } from "../services/csv.ts";
 import type { CsvReadableFile } from "../services/fileImport.ts";
-import { loadState, normalizeState, type StorageLike } from "../services/storage.ts";
+import { normalizeState, type StorageLike } from "../services/storage.ts";
 import { benchmarkFallback } from "./benchmarkFallback.ts";
 import { importedFileNames, importMessage, mergeImport } from "./importLogic.ts";
 import { APP_STORAGE_KEY, appStoreOf, dayReview, LEGACY_STORAGE_KEY, parseAppStore, stateFromLegacy } from "./legacyState.ts";
@@ -213,8 +213,6 @@ export function createBrowserData({
     }, 30_000);
   }
 
-  // ---- Stats import ---------------------------------------------------------------
-
   const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   /** Parses the given files and merges them into the saved runs. */
@@ -234,7 +232,7 @@ export function createBrowserData({
         statuses.push(result.status);
         if (result.record) imported.push(compactRecord(result.record));
       } catch {
-        statuses.push({ fileName: file.name, success: false, failureReason: "read-error", dateSource: "", matchedCurrentBenchmark: false });
+        statuses.push({ fileName: file.name, success: false, failureReason: "read-error", dateSource: "" });
       }
       if (showProgress && index % 200 === 0) {
         importProgress = { done: index, total: toRead.length };
@@ -322,8 +320,6 @@ export function createBrowserData({
     });
   }
 
-  // ---- Benchmark sync ---------------------------------------------------------------
-
   async function syncBenchmark(): Promise<string> {
     let result;
     try {
@@ -340,8 +336,6 @@ export function createBrowserData({
     core.change({ type: "benchmarksSynced", benchmarks: result.benchmarks, at: clock().toISOString() });
     return result.messages.join(" · ");
   }
-
-  // ---- Backup ------------------------------------------------------------------------
 
   /** Replaces everything with a backup (this app's or the old app's format). */
   async function importBackup(file: File): Promise<string> {
@@ -412,10 +406,4 @@ export function backupOf(storage: StorageLike = localStorage): unknown {
     classic = {};
   }
   return { ...classic, newUi: parseAppStore(storage.getItem(APP_STORAGE_KEY)) };
-}
-
-/** True when runs are saved in this browser's localStorage. */
-export function hasBrowserData(storage: StorageLike = localStorage): boolean {
-  const state = loadState(LEGACY_STORAGE_KEY, benchmarkFallback, storage);
-  return state.csvRecords.length + state.manualRecords.length > 0;
 }

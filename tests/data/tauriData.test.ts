@@ -89,7 +89,7 @@ function fakeBackend(data: AppData = savedData()) {
           case "data_load":
             return structuredClone(data);
           case "import_status":
-            return { dir: data.settings["source.statsDir"] ?? null, watching: true, error: null, runs: data.runs.length, failed: [{ fileName: "bad.csv", reason: "missing-score" }] };
+            return { dir: data.settings["source.statsDir"] ?? null, watching: true, error: null, failed: [{ fileName: "bad.csv", reason: "missing-score" }] };
           case "runs_after":
             return data.runs.filter((run) => run.id > (args!.after as number));
           case "manual_run_save":
@@ -288,9 +288,6 @@ test("changes are written through the matching commands", async () => {
   data.setTracked(BENCHMARK, "Medium", false);
   assert.equal(data.getSnapshot().benchmark.difficulty, "Easier", "stopping the active one switches to the next");
   assert.deepEqual(fake.called("tracked_save").at(-1)!.args, { items: [{ benchmark: BENCHMARK, difficulty: "Easier", active: true }] });
-
-  data.addToPlan("Smoothbot Arm");
-  assert.equal(fake.called("plan_save").length, 0, "already planned");
 });
 
 test("a day's own setup is kept through a restart and a backup until it is cleared", async () => {

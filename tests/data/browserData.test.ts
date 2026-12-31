@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createBrowserData, hasBrowserData } from "../../src/data/browserData.ts";
+import { createBrowserData } from "../../src/data/browserData.ts";
 import { APP_STORAGE_KEY, LEGACY_STORAGE_KEY, parseAppStore } from "../../src/data/legacyState.ts";
 import { sampleThresholds, rankColors } from "../../src/data/fixtures/designSample.ts";
 import { todayScreen } from "../../src/domain/screens/today.ts";
@@ -51,8 +51,6 @@ const now = () => new Date(2026, 10, 6, 3, 0); // 03:00, still the 11-05 trainin
 
 test("reads the classic app's saved state into a snapshot", () => {
   const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classicState()) });
-  assert.equal(hasBrowserData(storage), true);
-  assert.equal(hasBrowserData(memoryStorage()), false);
   const data = createBrowserData({ storage, clock: now, watch: false });
   const snapshot = data.getSnapshot();
   assert.equal(snapshot.source, "browser");
@@ -84,7 +82,8 @@ test("real UTC timestamps land on the right training day", () => {
 });
 
 test("edits are written back without touching other saved fields", () => {
-  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classicState()) });
+  const plan = [{ scenarioName: "Smoothbot Arm", targetRuns: 4 }];
+  const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(classicState()), [APP_STORAGE_KEY]: JSON.stringify({ plan }) });
   const data = createBrowserData({ storage, clock: now, watch: false });
   const target = data.getSnapshot().records.find((record) => record.id === "csv:today")!;
 
@@ -94,7 +93,6 @@ test("edits are written back without touching other saved fields", () => {
   data.updateSetup({ dpi: "800" });
   data.setDifficulty("Medium");
   data.confirmAlias("VT Smoothbot Arm Easy", "Smoothbot Arm");
-  data.addToPlan("Smoothbot Arm");
   data.updateSettings({ stableWindow: "week" });
 
   const saved = JSON.parse(storage.getItem(LEGACY_STORAGE_KEY)!);
@@ -110,7 +108,7 @@ test("edits are written back without touching other saved fields", () => {
 
   const store = parseAppStore(storage.getItem(APP_STORAGE_KEY));
   assert.deepEqual(store.aliases, { "VT Smoothbot Arm Easy": "Smoothbot Arm" });
-  assert.deepEqual(store.plan, [{ scenarioName: "Smoothbot Arm", targetRuns: 3 }]);
+  assert.deepEqual(store.plan, plan, "the old plan is kept");
   assert.equal(store.settings.stableWindow, "week");
   assert.deepEqual(store.moods["2026-11-05"], { sleep: "好" });
 

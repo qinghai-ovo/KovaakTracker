@@ -7,7 +7,7 @@ import { LocalDevProxyUnavailableError } from "../services/browserFetch.ts";
 import type { TrackedRef } from "./trackerState.ts";
 
 const EVXL_BENCHMARK_URL = "https://evxl.app/benchmarks/Viscose%20Benchmarks%20S2";
-/** Any Steam id works for reading thresholds; this is the one the classic app uses. */
+/** Any Steam id works for reading thresholds. */
 const THRESHOLD_STEAM_ID = "76561197960287930";
 
 export interface ThresholdSync {

@@ -72,7 +72,6 @@ interface WatcherStatus {
 }
 
 interface ImportStatus extends WatcherStatus {
-  runs: number;
   failed: Array<{ fileName: string; reason: string }>;
 }
 
@@ -155,7 +154,6 @@ export function createTauriData({
       });
     }
     if (next.hiddenScenarios !== previous.hiddenScenarios) write("setting_set", { key: SETTING.hiddenScenarios, value: next.hiddenScenarios });
-    if (next.plan !== previous.plan) write("plan_save", { items: next.plan });
     if (next.settings !== previous.settings || next.preferences !== previous.preferences) {
       const before = settingRows(previous.settings, previous.preferences);
       Object.entries(settingRows(next.settings, next.preferences)).forEach(([key, value]) => {

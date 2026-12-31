@@ -7,10 +7,9 @@ interface BenchmarkFilterProps {
   onChange: (value: string) => void;
   counts?: Map<string, number>;
   total?: number;
-  countLabel?: string;
 }
 
-export function BenchmarkFilter({ sources, value, onChange, counts, total, countLabel = "局" }: BenchmarkFilterProps) {
+export function BenchmarkFilter({ sources, value, onChange, counts, total }: BenchmarkFilterProps) {
   if (sources.length < 2) return null;
   const shown = sources.some((source) => source.id === value) ? value : "all";
   return (
@@ -27,7 +26,7 @@ export function BenchmarkFilter({ sources, value, onChange, counts, total, count
             type="button"
             className="chip"
             aria-pressed={shown === source.id}
-            title={`${source.benchmark} · ${source.difficulty}${count !== null ? ` · ${count} ${countLabel}` : ""}`}
+            title={`${source.benchmark} · ${source.difficulty}${count !== null ? ` · ${count} 局` : ""}`}
             onClick={() => onChange(source.id)}
           >
             {shortBenchmarkName(source.benchmark)} · {source.difficulty}

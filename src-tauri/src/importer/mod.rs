@@ -7,7 +7,6 @@
 //! - `import:progress` `{ done, total }` after each batch of files
 //! - `import:finished` an `ImportSummary`
 //! - `runs:added` `{ count }` when an import stored new runs
-//! - `import:failed` `{ files: [{ fileName, reason }] }` when files gave no run
 //! - `watcher:status` a `WatcherStatus`, whenever the folder or its state changes
 
 pub mod parser;
@@ -73,7 +72,6 @@ pub struct WatcherStatus {
 pub struct ImportStatus {
     #[serde(flatten)]
     pub watcher: WatcherStatus,
-    pub runs: i64,
     pub failed: Vec<FailedFile>,
 }
 
@@ -334,12 +332,6 @@ impl Worker {
                 if summary.added > 0 {
                     let _ = app.emit("runs:added", serde_json::json!({ "count": summary.added }));
                 }
-                if !summary.failed.is_empty() {
-                    let _ = app.emit(
-                        "import:failed",
-                        serde_json::json!({ "files": summary.failed }),
-                    );
-                }
                 let _ = app.emit("import:finished", summary);
                 // A folder that came back after an error is fine again.
                 let current = lock(&self.status).clone();
@@ -403,9 +395,8 @@ pub fn import_status(
     db: State<'_, AppDb>,
 ) -> Result<ImportStatus, String> {
     let watcher = lock(&importer.status).clone();
-    let db = db.lock()?;
-    let runs = db.run_count().map_err(|e| e.to_string())?;
     let failed = db
+        .lock()?
         .failed_files()
         .map_err(|e| e.to_string())?
         .into_iter()
@@ -416,9 +407,5 @@ pub fn import_status(
             reason,
         })
         .collect();
-    Ok(ImportStatus {
-        watcher,
-        runs,
-        failed,
-    })
+    Ok(ImportStatus { watcher, failed })
 }

@@ -58,7 +58,7 @@ const METRICS: Record<SheetMetric, (input: MetricInput) => number | null> = {
 
 const TREND_DAYS = 5;
 
-/** The classic app's rank table under the new UI's rules: counted runs only, training days starting at the day-start hour. */
+/** The rank table: counted runs only, training days starting at the day-start hour. */
 export function rankSheet(input: ScreenInput, metric: SheetMetric): RankSheet {
   const settings = resolveSettings(input.settings);
   const names = rankNames(input.rankColors);

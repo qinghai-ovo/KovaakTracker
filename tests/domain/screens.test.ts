@@ -26,7 +26,7 @@ test("today: Smoothbot Arm matches the design (rank by PB, in-rank progress, usu
   assert.equal(arm.personalBestGain, 20);
   assert.equal(arm.runs.length, 4);
   assert.equal(arm.countedRuns, 3, "980 is suspicious and ignored by default");
-  assert.deepEqual(arm.runs.map((r) => [r.score, r.excluded, r.suspicious]), [[2610, false, false], [2702, false, false], [980, true, true], [2740, false, false]]);
+  assert.deepEqual(arm.runs.map((r) => [r.score, r.counts, r.suspicious]), [[2610, true, false], [2702, true, false], [980, false, true], [2740, true, false]]);
   assert.equal(arm.latest, 2740);
   close(arm.todayAverage, (2610 + 2702 + 2740) / 3);
 
@@ -47,7 +47,7 @@ test("today: played scenarios, totals, feed and suggestion", () => {
     ["Controlsphere", "Ermine"],
   ]);
   assert.deepEqual(view.played.map((s) => s.name), ["Pasu Reading", "Speed Switch", "Wrist Strafe", "Smoothbot Arm"], "only played scenarios, most recent first");
-  assert.deepEqual(view.totals, { countedRuns: 9, newPersonalBests: 3, playedScenarios: 4 });
+  assert.deepEqual(view.totals, { countedRuns: 9, newPersonalBests: 3 });
   const micro = view.scenarios.find((s) => s.name === "Micro Flick")!;
   assert.deepEqual([micro.runs.length, micro.lastPlayed, micro.todayAverage, micro.averageVsUsual], [0, null, null, null]);
   assert.equal(view.feed.length, 10);
@@ -65,7 +65,7 @@ test("today: settings change the result everywhere", () => {
   const warn = buildToday({ settings: { suspiciousPolicy: "warn" } });
   const arm = warn.scenarios.find((s) => s.name === "Smoothbot Arm")!;
   assert.equal(arm.countedRuns, 4, "suspicious runs count when the policy is 'warn'");
-  assert.equal(arm.runs[2].excluded, false);
+  assert.equal(arm.runs[2].counts, true);
   assert.equal(arm.runs[2].suspicious, true);
 
   const last20 = buildToday({ settings: { stableWindow: "last20" } });

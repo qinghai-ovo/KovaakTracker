@@ -207,7 +207,8 @@ impl Db {
         Self::prepare(conn, Some(path.to_path_buf()))
     }
 
-    /// A throwaway database, for tests.
+    /// A throwaway database.
+    #[cfg(test)]
     pub fn open_in_memory() -> Result<Db> {
         Self::prepare(Connection::open_in_memory()?, None)
     }
@@ -322,6 +323,7 @@ impl Db {
     }
 
     /// Number of stored runs, not counting deleted manual runs.
+    #[cfg(test)]
     pub fn run_count(&self) -> Result<i64> {
         Ok(self.conn.query_row(
             "SELECT COUNT(*) FROM runs WHERE deleted_at IS NULL",

@@ -11,7 +11,6 @@ export interface TodayRunView {
   scenarioName: string;
   score: number;
   date: string;
-  excluded: boolean;
   suspicious: boolean;
   /** Counts toward metrics under the current suspicious policy. */
   counts: boolean;
@@ -29,7 +28,6 @@ export interface TodayScenarioView {
   name: string;
   category: string;
   subcategory: string;
-  thresholds: number[];
   /** Today's runs, oldest first, including excluded ones. */
   runs: TodayRunView[];
   countedRuns: number;
@@ -134,7 +132,6 @@ export interface TodayView {
   totals: {
     countedRuns: number;
     newPersonalBests: number;
-    playedScenarios: number;
   };
   /** Counted runs today per benchmark id (todayAcross only), before shared scenarios are merged. */
   benchmarkRuns?: Record<string, number>;
@@ -158,7 +155,6 @@ export function todayScreen(input: ScreenInput): TodayView {
           scenarioName: scenario.name,
           score: record.score,
           date: record.date,
-          excluded: run.excluded || (run.suspicious && !run.counts),
           suspicious: run.suspicious,
           counts: run.counts,
           // The very first run ever is not announced as a new PB.
@@ -206,7 +202,6 @@ export function todayScreen(input: ScreenInput): TodayView {
       name: scenario.name,
       category: scenario.category || "",
       subcategory: scenario.subcategory || "",
-      thresholds,
       runs,
       countedRuns: counted.length,
       lastPlayed: runs.at(-1)?.date ?? null,
@@ -257,7 +252,6 @@ export function todayScreen(input: ScreenInput): TodayView {
     totals: {
       countedRuns: feed.filter((run) => run.counts).length,
       newPersonalBests: scenariosWithNewBest.size,
-      playedScenarios: played.length,
     },
   };
 }
@@ -298,7 +292,6 @@ export function todayAcross(benchmarks: BenchmarkInput[]): TodayView {
     totals: {
       countedRuns: feed.filter((run) => run.counts).length,
       newPersonalBests: new Set(feed.filter((run) => run.isPersonalBest).map((run) => run.scenarioName)).size,
-      playedScenarios: played.length,
     },
     benchmarkRuns,
   };

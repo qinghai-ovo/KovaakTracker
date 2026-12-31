@@ -29,8 +29,10 @@ export interface AppStore {
   tracked: TrackedRef[];
 }
 
-/** Reads the app store defensively; unknown or broken values fall back to defaults. */
-/** `classicTable`: the old app's table settings, used for the rank table until the new UI saves its own. */
+/**
+ * Reads the app store; unknown or broken values fall back to defaults. `classicTable` is the old
+ * app's table settings, used for the rank table until the new UI saves its own.
+ */
 export function parseAppStore(raw: string | null, classicTable?: Partial<DailyReviewTableSettings>): AppStore {
   let source: Partial<AppStore> = {};
   try {

@@ -30,7 +30,6 @@ export interface WeekComparison {
   current: number | null;
   previous: number | null;
   currentRuns: number;
-  previousRuns: number;
   /** Change of the weekly average score in percent, null unless both weeks have runs. */
   deltaPercent: number | null;
 }
@@ -52,7 +51,6 @@ export function weekComparison(runs: Run[], { now, dayStartHour = DEFAULT_DAY_ST
     current,
     previous,
     currentRuns: currentScores.length,
-    previousRuns: previousScores.length,
     deltaPercent: current !== null && previous ? ((current - previous) / previous) * 100 : null,
   };
 }
@@ -72,10 +70,7 @@ export function stableWindowRuns<T extends Run>(runs: T[], window: StableWindow,
   return past.slice(window === "last20" ? -20 : -10);
 }
 
-/**
- * The score a player reliably hits, shown as the hollow marker next to the personal best.
- * "week" falls back to last week's average when nothing was played this week.
- */
+/** The score a player reliably hits, shown as the hollow marker next to the personal best. */
 export function stableLevel(runs: Run[], window: StableWindow, context: MetricsContext): number | null {
   return average(stableWindowRuns(runs, window, context).map((run) => run.score));
 }

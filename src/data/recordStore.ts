@@ -9,7 +9,7 @@ export interface RecordStore {
   replaceAll(records: ScoreRecord[]): Promise<void>;
 }
 
-/** Only what the app uses; the raw CSV fields made each run ~2.7 KB. */
+/** Only what the app uses: runs saved by older versions also carry the raw CSV fields (~2.7 KB each). */
 export function compactRecord(record: ScoreRecord): ScoreRecord {
   const metadata = record.metadata;
   return {

@@ -100,14 +100,6 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export function loadState(storageKey: string, fallbackBenchmarks: Benchmark[] = [], storage: StorageLike = localStorage): AppState {
-  try {
-    return normalizeState(JSON.parse(storage.getItem(storageKey) || "{}") as Partial<AppState>, fallbackBenchmarks);
-  } catch {
-    return normalizeState({}, fallbackBenchmarks);
-  }
-}
-
 export function openHandleDb(indexedDb: IDBFactory, dbName: string, storeName: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(dbName, 1);
